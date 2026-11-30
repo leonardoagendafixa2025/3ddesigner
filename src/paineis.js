@@ -362,13 +362,13 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
       // Verifica se p tem um filho (alça) com vinco quase paralelo ao de p
       const filhos = filhosDe(p.id).filter(q => q.hinge && !q.curve);
       if (!filhos.length) continue;
-      const hx = p.hinge.b[0] - p.hinge.a[0], hy = p.hinge.b[1] - p.hinge.a[1];
+      const hx = p.hinge[1][0] - p.hinge[0][0], hy = p.hinge[1][1] - p.hinge[0][1];
       const hLen = Math.hypot(hx, hy);
       if (hLen < 10) continue;
       const eh = [hx / hLen, hy / hLen];
       const nPerp = [-eh[1], eh[0]];
       const alca = filhos.find(q => {
-        const qx = q.hinge.b[0] - q.hinge.a[0], qy = q.hinge.b[1] - q.hinge.a[1];
+        const qx = q.hinge[1][0] - q.hinge[0][0], qy = q.hinge[1][1] - q.hinge[0][1];
         const qLen = Math.hypot(qx, qy);
         return qLen > 10 && Math.abs((qx * eh[0] + qy * eh[1]) / qLen) > 0.94;
       });
@@ -378,7 +378,7 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
       let D = 0;
       for (const irm of irmaos) {
         if (irm === p || !irm.hinge) continue;
-        const ix = irm.hinge.b[0] - irm.hinge.a[0], iy = irm.hinge.b[1] - irm.hinge.a[1];
+        const ix = irm.hinge[1][0] - irm.hinge[0][0], iy = irm.hinge[1][1] - irm.hinge[0][1];
         const iLen = Math.hypot(ix, iy);
         if (iLen > 10 && Math.abs((ix * eh[0] + iy * eh[1]) / iLen) < 0.25) {
           const w = dimAoLongo(irm, eh);
