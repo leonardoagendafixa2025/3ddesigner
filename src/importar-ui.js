@@ -152,6 +152,7 @@ alvoSolta.addEventListener('drop', e => { e.preventDefault(); const a = e.dataTr
 
 /* ---------- Ajuste dos painéis da faca importada ---------- */
 function montarPainel() {
+  if (document.activeElement?.id === 'pAng') return;
   const box = $('#painelBox'), imp = estado.importada;
   box.hidden = estado.modelo !== 'importada';
   if (box.hidden) return;
