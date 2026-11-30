@@ -279,7 +279,7 @@ function Viewer3D(canvas) {
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     const kMap = {}; panels.forEach(p => kMap[p.id] = foldK(p));
-    const map = matrices(kMap), base = axis === 'y' ? R([1, 0, 0], Math.PI / 2) : I();
+    const map = matrices(kMap), base = axis === 'y' ? R([1, 0, 0], Math.PI / 2) : R([1, 0, 0], Math.PI);
     const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
     const accBox = v => { for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], v[i]); mx[i] = Math.max(mx[i], v[i]); } };
 
