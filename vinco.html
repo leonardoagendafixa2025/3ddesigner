@@ -4677,6 +4677,17 @@ new ResizeObserver(() => {
 const dlgBib = $('#dlgBib');
 let bibCat = null, bibFiltrado = [], bibLimit = 60;
 
+/* --- Favoritos --- */
+const FAV_KEY = 'vinco_fav_ecma';
+let bibFavs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]'));
+function salvarFavs() { try { localStorage.setItem(FAV_KEY, JSON.stringify([...bibFavs])); } catch {} }
+function toggleFav(id, e) {
+  e.stopPropagation();
+  if (bibFavs.has(id)) bibFavs.delete(id); else bibFavs.add(id);
+  salvarFavs();
+  renderBiblioteca();
+}
+
 async function abrirBiblioteca() {
   if (!dlgBib.open) dlgBib.showModal();
   if (bibCat) return;
@@ -4699,8 +4710,10 @@ function filtrarBiblioteca() {
   if (!bibCat) return;
   const q = $('#bibBusca').value.trim().toLowerCase();
   const ser = $('#bibSerie').value;
+  const soFav = document.getElementById('bibSoFav')?.checked;
   bibFiltrado = bibCat.filter(x =>
     x.ok !== false &&
+    (!soFav || bibFavs.has(x.id)) &&
     (!ser || x.series === ser) &&
     (!q || x.code.toLowerCase().includes(q) || x.name.toLowerCase().includes(q) || x.series.toLowerCase().includes(q))
   );
@@ -4720,6 +4733,7 @@ function renderBiblioteca() {
       <strong>${esc(x.name)}</strong>
       <small>${esc(x.series)}</small>
       <span class="bib-dim">Planificado ${fmt(x.w)} × ${fmt(x.h)} mm</span>
+      <button class="bib-fav${bibFavs.has(x.id) ? ' ativo' : ''}" data-fav-id="${esc(x.id)}" title="${bibFavs.has(x.id) ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" aria-label="Favoritar">${bibFavs.has(x.id) ? '★' : '☆'}</button>
     </button>`).join('');
   $('#bibMais').hidden = bibFiltrado.length <= bibLimit;
 }
@@ -4757,8 +4771,11 @@ $('#btnBib').onclick = abrirBiblioteca;
 $('#bibFechar').onclick = () => dlgBib.close();
 $('#bibBusca').addEventListener('input', filtrarBiblioteca);
 $('#bibSerie').addEventListener('change', filtrarBiblioteca);
+document.getElementById('bibSoFav')?.addEventListener('change', filtrarBiblioteca);
 $('#bibMais').onclick = () => { bibLimit += 60; renderBiblioteca(); };
 $('#bibGrid').addEventListener('click', e => {
+  const fav = e.target.closest('[data-fav-id]');
+  if (fav) { toggleFav(fav.dataset.favId, e); return; }
   const b = e.target.closest('[data-bib-id]');
   if (b) carregarModeloEcma(b.dataset.bibId);
 });
