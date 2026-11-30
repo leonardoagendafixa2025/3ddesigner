@@ -2364,7 +2364,16 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
         quando = 4; ang = 90;
       } else if (tampa(i)) quando = 4;
       else if (folha && tampa(liga.p)) { quando = 3; interno = true; }
-      else if (folha && validas[i].area < validas[raiz].area * .75) { const grande = validas[i].area > mediana * 1.35; quando = grande ? 4 : 2; interno = !grande; }
+      else if (folha && validas[i].area < validas[raiz].area * .75) {
+        const py = pts.map(p => p[1]), ph = Math.max(...py) - Math.min(...py);
+        const ry = validas[raiz].ciclo.map(n => nos[n][1]), rh = Math.max(...ry) - Math.min(...ry);
+        const px = pts.map(p => p[0]), pw = Math.max(...px) - Math.min(...px);
+        if (Math.abs(ph - rh) < 4 && pw > 28) {
+          quando = 1; interno = false;
+        } else {
+          const grande = validas[i].area > mediana * 1.35; quando = grande ? 4 : 2; interno = !grande;
+        }
+      }
     }
     const aj = ajustes[id] || {};
     quando = ETAPAS[aj.quando] ? aj.quando : quando; interno = aj.interno ?? interno;
@@ -2544,6 +2553,13 @@ function redimensionarFaca(baseSegs, baseP, newP) {
     if (dy < .8 && dx > 6) hy.push((s.a[1] + s.b[1]) / 2);
   }
   const xs = cluster(vx), ys = cluster(hy);
+  const allX = baseSegs.flatMap(s => [s.a[0], s.b[0]]), allY = baseSegs.flatMap(s => [s.a[1], s.b[1]]);
+  const minX = Math.min(...allX), maxX = Math.max(...allX);
+  const minY = Math.min(...allY), maxY = Math.max(...allY);
+  if (xs.length && xs[0] - minX > 15 && (Math.abs(xs[0] - minX - bL) / bL < 0.4 || Math.abs(xs[0] - minX - bW) / bW < 0.4)) xs.unshift(minX);
+  if (xs.length && maxX - xs[xs.length - 1] > 30 && (Math.abs(maxX - xs[xs.length - 1] - bL) / bL < 0.4 || Math.abs(maxX - xs[xs.length - 1] - bW) / bW < 0.4)) xs.push(maxX);
+  if (ys.length && ys[0] - minY > 15 && (Math.abs(ys[0] - minY - bD) / bD < 0.4 || Math.abs(ys[0] - minY - bW) / bW < 0.4)) ys.unshift(minY);
+  if (ys.length && maxY - ys[ys.length - 1] > 30 && (Math.abs(maxY - ys[ys.length - 1] - bD) / bD < 0.4 || Math.abs(maxY - ys[ys.length - 1] - bW) / bW < 0.4)) ys.push(maxY);
 
   const buildMapper = (stops, matchFn) => {
     if (stops.length < 2) return null;
@@ -2581,9 +2597,9 @@ function redimensionarFaca(baseSegs, baseP, newP) {
   }) || (y => y * (nD / Math.max(1, bD)));
 
   const raw = baseSegs.map(s => ({ a: [mx(s.a[0]), my(s.a[1])], b: [mx(s.b[0]), my(s.b[1])], t: s.t }));
-  const minX = raw.reduce((m, s) => Math.min(m, s.a[0], s.b[0]), Infinity);
-  const minY = raw.reduce((m, s) => Math.min(m, s.a[1], s.b[1]), Infinity);
-  return raw.map(s => ({ a: [+(s.a[0] - minX).toFixed(3), +(s.a[1] - minY).toFixed(3)], b: [+(s.b[0] - minX).toFixed(3), +(s.b[1] - minY).toFixed(3)], t: s.t }));
+  const outMinX = raw.reduce((m, s) => Math.min(m, s.a[0], s.b[0]), Infinity);
+  const outMinY = raw.reduce((m, s) => Math.min(m, s.a[1], s.b[1]), Infinity);
+  return raw.map(s => ({ a: [+(s.a[0] - outMinX).toFixed(3), +(s.a[1] - outMinY).toFixed(3)], b: [+(s.b[0] - outMinX).toFixed(3), +(s.b[1] - outMinY).toFixed(3)], t: s.t }));
 }
 
 /* Motor de Imposição Inteligente e Otimização de Folha (estilo ArtiosCAD / Prinect).
@@ -3594,9 +3610,10 @@ function desenhar() {
     for (const p of paineis.filter(p => p.layer === 0)) {
       const xs = p.pts.map(q => q[0]), ys = p.pts.map(q => q[1]);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      if ((x1 - x0) * view.s < 46 || (y1 - y0) * view.s < 46) continue;
+      if ((x1 - x0) * view.s < 24 || (y1 - y0) * view.s < 24) continue;
       const w = fmt(x1 - x0), h = fmt(y1 - y0);
-      if (!vistos.has('w' + w)) { vistos.add('w' + w); o.push(cota([x0, y0], [x1, y0], face === 'int' ? -18 : 18, w)); }
+      const xKey = `${Math.round(x0 * 2)}_${Math.round(x1 * 2)}`;
+      if (!vistos.has(xKey)) { vistos.add(xKey); o.push(cota([x0, y0], [x1, y0], face === 'int' ? -18 : 18, w)); }
       if (!vistos.has('h' + h)) { vistos.add('h' + h); o.push(cota([x1, y0], [x1, y1], face === 'int' ? -18 : 18, h)); }
     }
   }
@@ -4224,9 +4241,16 @@ function montarPainel() {
   if (box.hidden) return;
   const p = paineis.find(p => p.id === painelSel);
   const op = (v, t, a) => `<option value="${v}" ${String(a) === String(v) ? 'selected' : ''}>${t}</option>`;
+  const pDim = p ? (() => {
+    const pxs = p.pts.map(q => q[0]), pys = p.pts.map(q => q[1]);
+    return `<div style="display:flex;justify-content:space-between;background:var(--table);padding:6px 10px;border-radius:6px;font-size:12px;margin:4px 0 8px 0;color:var(--text)">
+      <span>Largura: <strong>${fmt(Math.max(...pxs) - Math.min(...pxs))} mm</strong></span>
+      <span>Altura: <strong>${fmt(Math.max(...pys) - Math.min(...pys))} mm</strong></span>
+    </div>`;
+  })() : '';
   box.innerHTML = `<label class="full">Posição no 3D<select id="eixo">${op('z', 'Em pé', imp.eixo)}${op('y', 'Deitada', imp.eixo)}</select></label>
     <h2>Painel</h2>` + (!p ? '<p class="hint">Com a ferramenta Selecionar, clique em um painel na dieline para ajustar como ele dobra.</p>'
-    : `<label class="full">Painel selecionado<select id="pSel">${paineis.map(q => op(q.id, q.nome + (q.parent ? '' : ' (base)'), p.id)).join('')}</select></label>` + (p.parent ? `<div class="campos">
+    : `<label class="full">Painel selecionado<select id="pSel">${paineis.map(q => op(q.id, q.nome + (q.parent ? '' : ' (base)'), p.id)).join('')}</select></label>${pDim}` + (p.parent ? `<div class="campos">
       <label>Ângulo<input type="number" id="pAng" min="-180" max="180" value="${p.angle}"></label>
       <label>Quando dobra<select id="pQuando">${op(1, 'Primeiro', p.quando)}${op(2, 'Segundo', p.quando)}${op(3, 'Terceiro', p.quando)}${op(4, 'Por último', p.quando)}</select></label></div>
       <label class="inline"><input type="checkbox" id="pInt" ${p.interno ? 'checked' : ''}>Fica por dentro</label>

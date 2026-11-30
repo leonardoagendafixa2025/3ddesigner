@@ -212,7 +212,16 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
         quando = 4; ang = 90;
       } else if (tampa(i)) quando = 4;
       else if (folha && tampa(liga.p)) { quando = 3; interno = true; }
-      else if (folha && validas[i].area < validas[raiz].area * .75) { const grande = validas[i].area > mediana * 1.35; quando = grande ? 4 : 2; interno = !grande; }
+      else if (folha && validas[i].area < validas[raiz].area * .75) {
+        const py = pts.map(p => p[1]), ph = Math.max(...py) - Math.min(...py);
+        const ry = validas[raiz].ciclo.map(n => nos[n][1]), rh = Math.max(...ry) - Math.min(...ry);
+        const px = pts.map(p => p[0]), pw = Math.max(...px) - Math.min(...px);
+        if (Math.abs(ph - rh) < 4 && pw > 28) {
+          quando = 1; interno = false;
+        } else {
+          const grande = validas[i].area > mediana * 1.35; quando = grande ? 4 : 2; interno = !grande;
+        }
+      }
     }
     const aj = ajustes[id] || {};
     quando = ETAPAS[aj.quando] ? aj.quando : quando; interno = aj.interno ?? interno;
@@ -392,6 +401,13 @@ function redimensionarFaca(baseSegs, baseP, newP) {
     if (dy < .8 && dx > 6) hy.push((s.a[1] + s.b[1]) / 2);
   }
   const xs = cluster(vx), ys = cluster(hy);
+  const allX = baseSegs.flatMap(s => [s.a[0], s.b[0]]), allY = baseSegs.flatMap(s => [s.a[1], s.b[1]]);
+  const minX = Math.min(...allX), maxX = Math.max(...allX);
+  const minY = Math.min(...allY), maxY = Math.max(...allY);
+  if (xs.length && xs[0] - minX > 15 && (Math.abs(xs[0] - minX - bL) / bL < 0.4 || Math.abs(xs[0] - minX - bW) / bW < 0.4)) xs.unshift(minX);
+  if (xs.length && maxX - xs[xs.length - 1] > 30 && (Math.abs(maxX - xs[xs.length - 1] - bL) / bL < 0.4 || Math.abs(maxX - xs[xs.length - 1] - bW) / bW < 0.4)) xs.push(maxX);
+  if (ys.length && ys[0] - minY > 15 && (Math.abs(ys[0] - minY - bD) / bD < 0.4 || Math.abs(ys[0] - minY - bW) / bW < 0.4)) ys.unshift(minY);
+  if (ys.length && maxY - ys[ys.length - 1] > 30 && (Math.abs(maxY - ys[ys.length - 1] - bD) / bD < 0.4 || Math.abs(maxY - ys[ys.length - 1] - bW) / bW < 0.4)) ys.push(maxY);
 
   const buildMapper = (stops, matchFn) => {
     if (stops.length < 2) return null;
@@ -429,7 +445,7 @@ function redimensionarFaca(baseSegs, baseP, newP) {
   }) || (y => y * (nD / Math.max(1, bD)));
 
   const raw = baseSegs.map(s => ({ a: [mx(s.a[0]), my(s.a[1])], b: [mx(s.b[0]), my(s.b[1])], t: s.t }));
-  const minX = raw.reduce((m, s) => Math.min(m, s.a[0], s.b[0]), Infinity);
-  const minY = raw.reduce((m, s) => Math.min(m, s.a[1], s.b[1]), Infinity);
-  return raw.map(s => ({ a: [+(s.a[0] - minX).toFixed(3), +(s.a[1] - minY).toFixed(3)], b: [+(s.b[0] - minX).toFixed(3), +(s.b[1] - minY).toFixed(3)], t: s.t }));
+  const outMinX = raw.reduce((m, s) => Math.min(m, s.a[0], s.b[0]), Infinity);
+  const outMinY = raw.reduce((m, s) => Math.min(m, s.a[1], s.b[1]), Infinity);
+  return raw.map(s => ({ a: [+(s.a[0] - outMinX).toFixed(3), +(s.a[1] - outMinY).toFixed(3)], b: [+(s.b[0] - outMinX).toFixed(3), +(s.b[1] - outMinY).toFixed(3)], t: s.t }));
 }

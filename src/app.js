@@ -305,9 +305,10 @@ function desenhar() {
     for (const p of paineis.filter(p => p.layer === 0)) {
       const xs = p.pts.map(q => q[0]), ys = p.pts.map(q => q[1]);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      if ((x1 - x0) * view.s < 46 || (y1 - y0) * view.s < 46) continue;
+      if ((x1 - x0) * view.s < 24 || (y1 - y0) * view.s < 24) continue;
       const w = fmt(x1 - x0), h = fmt(y1 - y0);
-      if (!vistos.has('w' + w)) { vistos.add('w' + w); o.push(cota([x0, y0], [x1, y0], face === 'int' ? -18 : 18, w)); }
+      const xKey = `${Math.round(x0 * 2)}_${Math.round(x1 * 2)}`;
+      if (!vistos.has(xKey)) { vistos.add(xKey); o.push(cota([x0, y0], [x1, y0], face === 'int' ? -18 : 18, w)); }
       if (!vistos.has('h' + h)) { vistos.add('h' + h); o.push(cota([x1, y0], [x1, y1], face === 'int' ? -18 : 18, h)); }
     }
   }

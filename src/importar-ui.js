@@ -157,9 +157,16 @@ function montarPainel() {
   if (box.hidden) return;
   const p = paineis.find(p => p.id === painelSel);
   const op = (v, t, a) => `<option value="${v}" ${String(a) === String(v) ? 'selected' : ''}>${t}</option>`;
+  const pDim = p ? (() => {
+    const pxs = p.pts.map(q => q[0]), pys = p.pts.map(q => q[1]);
+    return `<div style="display:flex;justify-content:space-between;background:var(--table);padding:6px 10px;border-radius:6px;font-size:12px;margin:4px 0 8px 0;color:var(--text)">
+      <span>Largura: <strong>${fmt(Math.max(...pxs) - Math.min(...pxs))} mm</strong></span>
+      <span>Altura: <strong>${fmt(Math.max(...pys) - Math.min(...pys))} mm</strong></span>
+    </div>`;
+  })() : '';
   box.innerHTML = `<label class="full">Posição no 3D<select id="eixo">${op('z', 'Em pé', imp.eixo)}${op('y', 'Deitada', imp.eixo)}</select></label>
     <h2>Painel</h2>` + (!p ? '<p class="hint">Com a ferramenta Selecionar, clique em um painel na dieline para ajustar como ele dobra.</p>'
-    : `<label class="full">Painel selecionado<select id="pSel">${paineis.map(q => op(q.id, q.nome + (q.parent ? '' : ' (base)'), p.id)).join('')}</select></label>` + (p.parent ? `<div class="campos">
+    : `<label class="full">Painel selecionado<select id="pSel">${paineis.map(q => op(q.id, q.nome + (q.parent ? '' : ' (base)'), p.id)).join('')}</select></label>${pDim}` + (p.parent ? `<div class="campos">
       <label>Ângulo<input type="number" id="pAng" min="-180" max="180" value="${p.angle}"></label>
       <label>Quando dobra<select id="pQuando">${op(1, 'Primeiro', p.quando)}${op(2, 'Segundo', p.quando)}${op(3, 'Terceiro', p.quando)}${op(4, 'Por último', p.quando)}</select></label></div>
       <label class="inline"><input type="checkbox" id="pInt" ${p.interno ? 'checked' : ''}>Fica por dentro</label>
