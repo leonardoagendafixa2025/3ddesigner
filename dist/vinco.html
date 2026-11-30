@@ -997,6 +997,39 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
 .bib-card strong { font-size: 13.5px; line-height: 1.25; }
 .bib-card small { font-size: 11.5px; color: var(--mute); line-height: 1.25; }
 .bib-dim { font: 600 11.5px var(--cond); color: var(--dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.bib-fav {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.35rem;
+  color: #cbd5e1;
+  padding: 2px 0 2px;
+  line-height: 1;
+  text-align: center;
+  transition: color .15s, transform .15s;
+  margin-top: 2px;
+  user-select: none;
+}
+.bib-fav.ativo { color: #f59e0b; text-shadow: 0 0 8px rgba(245,158,11,.4); }
+.bib-fav:hover { color: #f59e0b; transform: scale(1.25); }
+.bib-fav-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 13px var(--cond);
+  color: var(--fg);
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--glass-inner);
+  white-space: nowrap;
+  transition: border-color .15s, background .15s;
+}
+.bib-fav-label:has(input:checked) { border-color: #f59e0b; background: rgba(245,158,11,.08); color: #b45309; }
+.bib-fav-label input { accent-color: #f59e0b; width: 15px; height: 15px; cursor: pointer; }
 .bib-foot { margin-top: 12px; justify-content: center; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1284,6 +1317,7 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
       <input id="bibBusca" type="search" placeholder="Buscar por código ou nome (ex.: A20, B10, automático, display)…">
     </div>
     <select id="bibSerie" aria-label="Filtrar por série ECMA"><option value="">Todas as séries</option></select>
+    <label class="bib-fav-label" title="Mostrar apenas favoritos"><input type="checkbox" id="bibSoFav"> ★ Favoritos</label>
   </div>
   <div id="bibGrid" class="bib-grid"></div>
   <footer class="bib-foot"><button id="bibMais" hidden>Carregar mais modelos</button></footer>
@@ -4733,7 +4767,7 @@ function renderBiblioteca() {
       <strong>${esc(x.name)}</strong>
       <small>${esc(x.series)}</small>
       <span class="bib-dim">Planificado ${fmt(x.w)} × ${fmt(x.h)} mm</span>
-      <button class="bib-fav${bibFavs.has(x.id) ? ' ativo' : ''}" data-fav-id="${esc(x.id)}" title="${bibFavs.has(x.id) ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" aria-label="Favoritar">${bibFavs.has(x.id) ? '★' : '☆'}</button>
+      <span class="bib-fav${bibFavs.has(x.id) ? ' ativo' : ''}" data-fav-id="${esc(x.id)}" role="button" tabindex="0" title="${bibFavs.has(x.id) ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" aria-label="Favoritar">${bibFavs.has(x.id) ? '★' : '☆'}</span>
     </button>`).join('');
   $('#bibMais').hidden = bibFiltrado.length <= bibLimit;
 }

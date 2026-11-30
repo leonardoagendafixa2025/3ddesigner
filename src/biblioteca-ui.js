@@ -58,7 +58,7 @@ function renderBiblioteca() {
       <strong>${esc(x.name)}</strong>
       <small>${esc(x.series)}</small>
       <span class="bib-dim">Planificado ${fmt(x.w)} × ${fmt(x.h)} mm</span>
-      <button class="bib-fav${bibFavs.has(x.id) ? ' ativo' : ''}" data-fav-id="${esc(x.id)}" title="${bibFavs.has(x.id) ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" aria-label="Favoritar">${bibFavs.has(x.id) ? '★' : '☆'}</button>
+      <span class="bib-fav${bibFavs.has(x.id) ? ' ativo' : ''}" data-fav-id="${esc(x.id)}" role="button" tabindex="0" title="${bibFavs.has(x.id) ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" aria-label="Favoritar">${bibFavs.has(x.id) ? '★' : '☆'}</span>
     </button>`).join('');
   $('#bibMais').hidden = bibFiltrado.length <= bibLimit;
 }
