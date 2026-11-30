@@ -4350,8 +4350,12 @@ function montarPainel() {
 }
 $('#painelBox').addEventListener('input', e => {
   if (e.target.id !== 'pAng' || !painelSel) return;
+  const v = e.target.value.trim();
+  if (v === '' || v === '-') return;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return;
   const a = estado.importada.ajustes[painelSel] ||= {};
-  a.angle = Math.max(-180, Math.min(180, +e.target.value || 0));
+  a.angle = Math.max(-180, Math.min(180, n));
   reconstruir(false);
 });
 $('#painelBox').addEventListener('change', e => {
