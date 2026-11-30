@@ -371,7 +371,9 @@ def main():
         (ROOT_MOD_DIR / f"{mid}.json").write_text(json_str, encoding="utf-8")
 
         dp = item.get("defaultParams") or {}
-        catalogo.append({
+        thumb_path = f"ecma/thumbs/{mid}.jpg"
+        has_thumb = (ROOT_ECMA / "thumbs" / f"{mid}.jpg").exists() or (OUT_DIR / "thumbs" / f"{mid}.jpg").exists()
+        entry = {
             "id": mid,
             "code": item.get("code", mid),
             "name": item.get("name", mid),
@@ -384,7 +386,10 @@ def main():
                 "D": dp.get("H", 150),
                 "th": dp.get("Ep", 0.5),
             },
-        })
+        }
+        if has_thumb:
+            entry["thumb"] = thumb_path
+        catalogo.append(entry)
 
     cat_json = json.dumps(catalogo, ensure_ascii=False, separators=(",", ":"))
     (OUT_DIR / "catalogo.json").write_text(cat_json, encoding="utf-8")
