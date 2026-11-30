@@ -1805,7 +1805,7 @@ function Viewer3D(canvas) {
         canvas.style.cursor = 'move';
       } else {
         cam.yaw += dx * .009;
-        cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + dy * .009));
+        cam.pitch += dy * .009;
       }
     }
     else { const [a, b] = [...ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
