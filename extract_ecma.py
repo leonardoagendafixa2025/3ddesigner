@@ -12,6 +12,10 @@ OUT_DIR = Path(__file__).parent / "dist" / "ecma"
 MOD_DIR = OUT_DIR / "modelos"
 MOD_DIR.mkdir(parents=True, exist_ok=True)
 
+ROOT_ECMA = Path(__file__).parent / "ecma"
+ROOT_MOD_DIR = ROOT_ECMA / "modelos"
+ROOT_MOD_DIR.mkdir(parents=True, exist_ok=True)
+
 SCALE_DPI = 96.0 / 25.4
 
 
@@ -222,6 +226,97 @@ def normalize_segs(segs):
     return out, w, h
 
 
+def fix_arc_angles(a, segs):
+    """Corrige orientação de arcos semicirculares de tampas de ranhuras (euro-slots/pega)
+    que foram cadastrados com ângulos invertidos apontando para dentro da ranhura."""
+    a0, a1 = a.get("startAngle", 0), a.get("endAngle", 0)
+    cx, cy, r = a.get("cx", 0), a.get("cy", 0), a.get("r", 0)
+    if r <= 0 or a.get("type") != "cut":
+        return a0, a1
+
+    span = abs(a1 - a0)
+    if not (170 <= span <= 190):
+        return a0, a1
+
+    rad0, rad1 = math.radians(a0), math.radians(a1)
+    p0 = (cx + r * math.cos(rad0), cy + r * math.sin(rad0))
+    p1 = (cx + r * math.cos(rad1), cy + r * math.sin(rad1))
+
+    # 1. Corda vertical (tampa de ranhura horizontal)
+    if abs(p0[0] - p1[0]) < 0.5:
+        lines0, lines1 = [], []
+        for s in segs:
+            if s.get("type") != "cut":
+                continue
+            if math.hypot(s["x0"] - p0[0], s["y0"] - p0[1]) < 1.0:
+                dx, dy = s["x1"] - s["x0"], s["y1"] - s["y0"]
+                if abs(dy) < 0.15 * abs(dx) and abs(dx) > 1.0:
+                    lines0.append(dx)
+            elif math.hypot(s["x1"] - p0[0], s["y1"] - p0[1]) < 1.0:
+                dx, dy = s["x0"] - s["x1"], s["y0"] - s["y1"]
+                if abs(dy) < 0.15 * abs(dx) and abs(dx) > 1.0:
+                    lines0.append(dx)
+
+            if math.hypot(s["x0"] - p1[0], s["y0"] - p1[1]) < 1.0:
+                dx, dy = s["x1"] - s["x0"], s["y1"] - s["y0"]
+                if abs(dy) < 0.15 * abs(dx) and abs(dx) > 1.0:
+                    lines1.append(dx)
+            elif math.hypot(s["x1"] - p1[0], s["y1"] - p1[1]) < 1.0:
+                dx, dy = s["x0"] - s["x1"], s["y0"] - s["y1"]
+                if abs(dy) < 0.15 * abs(dx) and abs(dx) > 1.0:
+                    lines1.append(dx)
+
+        mid_ang = (a0 + a1) / 2.0
+        cos_m = math.cos(math.radians(mid_ang))
+
+        # Linhas horizontais estendem para a direita: tampa deve arquear para a esquerda (90 -> 270)
+        if lines0 and lines1 and all(dx > 0 for dx in lines0) and all(dx > 0 for dx in lines1):
+            if cos_m > 0:
+                return 90.0, 270.0
+
+        # Linhas horizontais estendem para a esquerda: tampa deve arquear para a direita (270 -> 450)
+        if lines0 and lines1 and all(dx < 0 for dx in lines0) and all(dx < 0 for dx in lines1):
+            if cos_m < 0:
+                return 270.0, 450.0
+
+    # 2. Corda horizontal (tampa de ranhura vertical)
+    if abs(p0[1] - p1[1]) < 0.5:
+        lines0, lines1 = [], []
+        for s in segs:
+            if s.get("type") != "cut":
+                continue
+            if math.hypot(s["x0"] - p0[0], s["y0"] - p0[1]) < 1.0:
+                dx, dy = s["x1"] - s["x0"], s["y1"] - s["y0"]
+                if abs(dx) < 0.15 * abs(dy) and abs(dy) > 1.0:
+                    lines0.append(dy)
+            elif math.hypot(s["x1"] - p0[0], s["y1"] - p0[1]) < 1.0:
+                dx, dy = s["x0"] - s["x1"], s["y0"] - s["y1"]
+                if abs(dx) < 0.15 * abs(dy) and abs(dy) > 1.0:
+                    lines0.append(dy)
+
+            if math.hypot(s["x0"] - p1[0], s["y0"] - p1[1]) < 1.0:
+                dx, dy = s["x1"] - s["x0"], s["y1"] - s["y0"]
+                if abs(dx) < 0.15 * abs(dy) and abs(dy) > 1.0:
+                    lines1.append(dy)
+            elif math.hypot(s["x1"] - p1[0], s["y1"] - p1[1]) < 1.0:
+                dx, dy = s["x0"] - s["x1"], s["y0"] - s["y1"]
+                if abs(dx) < 0.15 * abs(dy) and abs(dy) > 1.0:
+                    lines1.append(dy)
+
+        mid_ang = (a0 + a1) / 2.0
+        sin_m = math.sin(math.radians(mid_ang))
+
+        if lines0 and lines1 and all(dy > 0 for dy in lines0) and all(dy > 0 for dy in lines1):
+            if sin_m > 0:
+                return 180.0, 360.0
+
+        if lines0 and lines1 and all(dy < 0 for dy in lines0) and all(dy < 0 for dy in lines1):
+            if sin_m < 0:
+                return 0.0, 180.0
+
+    return a0, a1
+
+
 def main():
     cat = json.loads((SRC_WEB / "src/engine/modelsCatalog.json").read_text(encoding="utf-8"))
     cs = json.loads((SRC_WEB / "src/engine/csharpModelsData.json").read_text(encoding="utf-8"))
@@ -243,7 +338,8 @@ def main():
             for a in geom.get("arcs") or []:
                 t = 0 if a.get("type") == "cut" else 1 if a.get("type") == "crease" else -1
                 if t >= 0 and a.get("r", 0) > 0:
-                    a0, a1 = math.radians(a["startAngle"]), math.radians(a["endAngle"])
+                    ang0, ang1 = fix_arc_angles(a, geom.get("segments", []))
+                    a0, a1 = math.radians(ang0), math.radians(ang1)
                     pts = [(a["cx"] + a["r"] * math.cos(a0 + (a1 - a0) * k / 6.0), a["cy"] + a["r"] * math.sin(a0 + (a1 - a0) * k / 6.0)) for k in range(7)]
                     for p0, p1 in zip(pts, pts[1:]):
                         segs.append([p0[0], p0[1], p1[0], p1[1], t])
@@ -256,7 +352,8 @@ def main():
             for a in geom.get("arcs") or []:
                 t = 0 if a.get("type") == "cut" else 1 if a.get("type") == "crease" else -1
                 if t >= 0 and a.get("r", 0) > 0:
-                    a0, a1 = math.radians(a["startAngle"]), math.radians(a["endAngle"])
+                    ang0, ang1 = fix_arc_angles(a, geom.get("segments", []))
+                    a0, a1 = math.radians(ang0), math.radians(ang1)
                     pts = [(a["cx"] + a["r"] * math.cos(a0 + (a1 - a0) * k / 6.0), a["cy"] + a["r"] * math.sin(a0 + (a1 - a0) * k / 6.0)) for k in range(7)]
                     for p0, p1 in zip(pts, pts[1:]):
                         segs.append([p0[0], p0[1], p1[0], p1[1], t])
@@ -269,10 +366,10 @@ def main():
         if not norm:
             continue
 
-        (MOD_DIR / f"{mid}.json").write_text(
-            json.dumps({"w": w, "h": h, "s": norm}, separators=(",", ":")),
-            encoding="utf-8",
-        )
+        json_str = json.dumps({"w": w, "h": h, "s": norm}, separators=(",", ":"))
+        (MOD_DIR / f"{mid}.json").write_text(json_str, encoding="utf-8")
+        (ROOT_MOD_DIR / f"{mid}.json").write_text(json_str, encoding="utf-8")
+
         dp = item.get("defaultParams") or {}
         catalogo.append({
             "id": mid,
@@ -289,11 +386,10 @@ def main():
             },
         })
 
-    (OUT_DIR / "catalogo.json").write_text(
-        json.dumps(catalogo, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    print(f"Extraidos {len(catalogo)} modelos ECMA para {OUT_DIR}")
+    cat_json = json.dumps(catalogo, ensure_ascii=False, separators=(",", ":"))
+    (OUT_DIR / "catalogo.json").write_text(cat_json, encoding="utf-8")
+    (ROOT_ECMA / "catalogo.json").write_text(cat_json, encoding="utf-8")
+    print(f"Extraidos {len(catalogo)} modelos ECMA para {OUT_DIR} e {ROOT_ECMA}")
 
 
 if __name__ == "__main__":

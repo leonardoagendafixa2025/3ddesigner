@@ -18,10 +18,10 @@ vm.createContext(ctx);
 vm.runInContext(
   fs.readFileSync(path.join(__dirname, 'src/models.js'), 'utf8') + '\n' +
   fs.readFileSync(path.join(__dirname, 'src/paineis.js'), 'utf8') + '\n' +
-  'globalThis.__E = { MODELOS, geometria, reconhecer };',
+  'globalThis.__E = { MODELOS, reconhecer };',
   ctx
 );
-const { MODELOS, geometria, reconhecer } = ctx.__E;
+const { MODELOS, reconhecer } = ctx.__E;
 
 const I = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const mul = (a, b) => {
