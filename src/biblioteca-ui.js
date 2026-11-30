@@ -63,6 +63,22 @@ function renderBiblioteca() {
   $('#bibMais').hidden = bibFiltrado.length <= bibLimit;
 }
 
+const ECMA_PRESETS = {
+  ecma_x85: {
+    base: 'p12',
+    ajustes: {
+      p7: { angle: 15 },
+      p4: { angle: -15 },
+      p3: { angle: 179 },
+      p2: { angle: -15 },
+      p1: { angle: 15 },
+      p11: { angle: 91 },
+      p17: { angle: 1 },
+      p18: { angle: 1 }
+    }
+  }
+};
+
 async function carregarModeloEcma(id) {
   const item = bibCat?.find(x => x.id === id);
   if (!item) return;
@@ -75,8 +91,18 @@ async function carregarModeloEcma(id) {
     const segs = d.s.map(([x0, y0, x1, y1, t]) => ({ a: [x0, y0], b: [x1, y1], t: t === 0 ? 'cut' : 'crease' }));
     const rec = reconhecer(segs, 1.5);
     if (rec.erro) { $('#bibInfo').textContent = rec.erro; return; }
+    const preset = ECMA_PRESETS[id];
     const baseP = estimarDimensoes(rec.paineis, rec.geo);
-    estado.importada = { nome: `${item.code} — ${item.name}`, segs, baseSegs: segs, baseP, folga: 1.5, base: null, eixo: 'z', ajustes: {} };
+    estado.importada = {
+      nome: `${item.code} — ${item.name}`,
+      segs,
+      baseSegs: segs,
+      baseP,
+      folga: 1.5,
+      base: preset?.base || null,
+      eixo: 'z',
+      ajustes: preset?.ajustes ? JSON.parse(JSON.stringify(preset.ajustes)) : {}
+    };
     estado.modelo = 'importada';
     estado.p = { ...baseP, th: item.p?.th || 0.5 };
     estado.desenhos = []; estado.exemplo = false;
