@@ -2528,6 +2528,59 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
     }
   })();
 
+  /* Empenas inclinadas / sacolas com alça (ex.: ECMA X85) */
+  (() => {
+    const porId = new Map(paineis.map(p => [p.id, p]));
+    const filhosDe = id => paineis.filter(p => p.parent === id);
+    const dimAoLongo = (p, dir) => {
+      let lo = Infinity, hi = -Infinity;
+      for (const q of p.pts) {
+        const v = q[0] * dir[0] + q[1] * dir[1];
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      return hi - lo;
+    };
+    for (const p of paineis) {
+      if (p.parent == null || !p.hinge || p.curve || p.pillowCap) continue;
+      const pai = porId.get(p.parent);
+      if (!pai || !pai.hinge) continue;
+      // Verifica se p tem um filho (alça) com vinco quase paralelo ao de p
+      const filhos = filhosDe(p.id).filter(q => q.hinge && !q.curve);
+      if (!filhos.length) continue;
+      const hx = p.hinge.b[0] - p.hinge.a[0], hy = p.hinge.b[1] - p.hinge.a[1];
+      const hLen = Math.hypot(hx, hy);
+      if (hLen < 10) continue;
+      const eh = [hx / hLen, hy / hLen];
+      const nPerp = [-eh[1], eh[0]];
+      const alca = filhos.find(q => {
+        const qx = q.hinge.b[0] - q.hinge.a[0], qy = q.hinge.b[1] - q.hinge.a[1];
+        const qLen = Math.hypot(qx, qy);
+        return qLen > 10 && Math.abs((qx * eh[0] + qy * eh[1]) / qLen) > 0.94;
+      });
+      if (!alca) continue;
+      // Procura uma parede lateral adjacente ao pai (vinco quase perpendicular ao de p) para obter a profundidade D
+      const irmaos = filhosDe(pai.id).concat(pai.parent != null ? [porId.get(pai.parent)] : []).filter(Boolean);
+      let D = 0;
+      for (const irm of irmaos) {
+        if (irm === p || !irm.hinge) continue;
+        const ix = irm.hinge.b[0] - irm.hinge.a[0], iy = irm.hinge.b[1] - irm.hinge.a[1];
+        const iLen = Math.hypot(ix, iy);
+        if (iLen > 10 && Math.abs((ix * eh[0] + iy * eh[1]) / iLen) < 0.25) {
+          const w = dimAoLongo(irm, eh);
+          if (w > D) D = w;
+        }
+      }
+      const hInc = dimAoLongo(p, nPerp);
+      if (D > 10 && hInc > (D / 2) * 1.05) {
+        const theta = +(Math.asin(Math.min(0.98, (D / 2) / hInc)) * 180 / Math.PI).toFixed(2);
+        p.angle = theta;
+        alca.angle = theta;
+        alca.interno = !p.interno;
+      }
+    }
+  })();
+
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   paineis.forEach(p => p.pts.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }));
   const na = p => p[0] >= x0 - folga && p[0] <= x1 + folga && p[1] >= y0 - folga && p[1] <= y1 + folga;
