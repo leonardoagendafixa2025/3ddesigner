@@ -3395,10 +3395,46 @@ function arteExemplo() {
   }
   return c;
 }
-function carregarImagem(f, src) {
+function carregarImagem(f, src, mm = null) {
   return new Promise((ok, erro) => {
-    const i = new Image(); i.onload = () => { img[f] = i; ok(i); }; i.onerror = erro; i.src = src;
+    const i = new Image();
+    i.onload = () => { if (mm) i._mm = mm; img[f] = i; ok(i); };
+    i.onerror = erro;
+    i.src = src;
   });
+}
+async function garantirPdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  const cdn = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const load = (id, url) => new Promise((ok, err) => {
+    const el = document.getElementById('lib-' + id);
+    const s = document.createElement('script');
+    if (el) s.textContent = el.textContent;
+    else { s.src = url; s.onload = ok; s.onerror = err; }
+    document.head.appendChild(s);
+    if (el) ok();
+  });
+  await load('pdfworker', cdn + 'pdf.worker.min.js');
+  await load('pdf', cdn + 'pdf.min.js');
+  return window.pdfjsLib;
+}
+async function carregarPdfArte(f, arq) {
+  const lib = await garantirPdfJs();
+  const buf = await arq.arrayBuffer();
+  const doc = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+  const page = await doc.getPage(1);
+  const vp1 = page.getViewport({ scale: 1 });
+  const PT = 25.4 / 72;
+  const mm = { w: vp1.width * PT, h: vp1.height * PT };
+  const esc = Math.min(4, 2048 / Math.max(vp1.width, vp1.height));
+  const vp = page.getViewport({ scale: esc });
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(vp.width));
+  cv.height = Math.max(1, Math.round(vp.height));
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+  const dataUrl = cv.toDataURL('image/png');
+  await carregarImagem(f, dataUrl, mm);
+  return { dataUrl, mm };
 }
 function compor(f) {
   const b = caixaArte(), k = 2048 / Math.max(b.w, b.h), c = tex[f];
@@ -3409,7 +3445,18 @@ function compor(f) {
   if (im) {
     const girada = cfg.rot % 180 !== 0;
     const iw = girada ? im.height : im.width, ih = girada ? im.width : im.height;
-    const s = Math.max(c.width / iw, c.height / ih) * cfg.escala / 100;
+    let s;
+    const mm = im._mm || cfg.mm;
+    if (mm && mm.w > 0 && mm.h > 0) {
+      // PDF com dimensões físicas exatas em mm: encaixa 1:1 na faca
+      const targetW = (girada ? mm.h : mm.w) * k;
+      s = (targetW / iw) * cfg.escala / 100;
+    } else if (geo?.bbox?.w > 0 && geo?.bbox?.h > 0 && Math.abs(iw / ih - geo.bbox.w / geo.bbox.h) < 0.02) {
+      // Imagem com mesma proporção da faca: encaixa exatamente na faca (sem esticar para o bleed)
+      s = Math.max((geo.bbox.w * k) / iw, (geo.bbox.h * k) / ih) * cfg.escala / 100;
+    } else {
+      s = Math.max(c.width / iw, c.height / ih) * cfg.escala / 100;
+    }
     g.save(); g.translate(c.width / 2 + cfg.x * k, c.height / 2 + cfg.y * k);
     g.rotate(cfg.rot * Math.PI / 180);
     g.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
@@ -3470,8 +3517,8 @@ function montarFaces() {
     const nome = c.src ? c.nome : (f === 'ext' && estado.exemplo ? 'Arte de exemplo (marca fictícia)' : 'Sem arte, só o substrato');
     const faixa = (k, rot, min, max, un) => `<label>${rot}<input type="range" id="${f}-${k}" data-face-k="${f}.${k}" min="${min}" max="${max}" value="${c[k]}"><output>${c[k]}${un}</output></label>`;
     return `<div class="face"><h3>${titulo}</h3><span class="file">${esc(nome)}</span>
-      <div class="row"><button data-up="${f}">Enviar imagem</button><button data-rot="${f}">Girar 90°</button><button data-clear="${f}">Remover</button></div>
-      <input type="file" id="file-${f}" data-file="${f}" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+      <div class="row"><button data-up="${f}">Enviar arte</button><button data-rot="${f}">Girar 90°</button><button data-clear="${f}">Remover</button></div>
+      <input type="file" id="file-${f}" data-file="${f}" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf,.pdf" hidden>
       ${faixa('escala', 'Escala', 10, 300, '%')}${faixa('x', 'Mover X', -300, 300, '')}${faixa('y', 'Mover Y', -300, 300, '')}
       <label>Substrato<input type="color" id="${f}-base" data-face-k="${f}.base" value="${c.base}"></label></div>`;
   }).join('');
@@ -3481,7 +3528,7 @@ $('#faces').addEventListener('click', e => {
   const { up, rot, clear } = b.dataset;
   if (up) $(`#file-${up}`).click();
   if (rot) { estado.faces[rot].rot = (estado.faces[rot].rot + 90) % 360; atualizarArte([rot]); }
-  if (clear) { Object.assign(estado.faces[clear], { src: null, nome: '' }); img[clear] = null; if (clear === 'ext') estado.exemplo = false; montarFaces(); atualizarArte([clear]); }
+  if (clear) { Object.assign(estado.faces[clear], { src: null, nome: '', mm: null }); img[clear] = null; if (clear === 'ext') estado.exemplo = false; montarFaces(); atualizarArte([clear]); }
 });
 $('#faces').addEventListener('input', e => {
   const k = e.target.dataset.faceK; if (!k) return;
@@ -3490,16 +3537,27 @@ $('#faces').addEventListener('input', e => {
   if (prop !== 'base') e.target.nextElementSibling.textContent = e.target.value + (prop === 'escala' ? '%' : '');
   arteDepois([f]);
 });
-$('#faces').addEventListener('change', e => {
+$('#faces').addEventListener('change', async e => {
   const f = e.target.dataset.file, arq = e.target.files?.[0]; if (!f || !arq) return;
+  const ehPdf = arq.type === 'application/pdf' || /\.pdf$/i.test(arq.name);
+  if (ehPdf) {
+    try {
+      avisar(`Renderizando PDF ${arq.name}…`);
+      const { dataUrl, mm } = await carregarPdfArte(f, arq);
+      Object.assign(estado.faces[f], { src: dataUrl, nome: arq.name, escala: 100, x: 0, y: 0, rot: 0, mm });
+      if (f === 'ext') estado.exemplo = false;
+      montarFaces(); atualizarArte([f]); avisar(`Arte PDF ${f === 'ext' ? 'externa' : 'interna'} aplicada (${mm.w.toFixed(1)} × ${mm.h.toFixed(1)} mm).`);
+    } catch { avisar('Não foi possível ler o PDF. Verifique se o arquivo é válido.'); }
+    return;
+  }
   const r = new FileReader();
   r.onload = async () => {
     try {
       await carregarImagem(f, r.result);
-      Object.assign(estado.faces[f], { src: r.result, nome: arq.name, escala: 100, x: 0, y: 0, rot: 0 });
+      Object.assign(estado.faces[f], { src: r.result, nome: arq.name, escala: 100, x: 0, y: 0, rot: 0, mm: null });
       if (f === 'ext') estado.exemplo = false;
       montarFaces(); atualizarArte([f]); avisar(`Arte ${f === 'ext' ? 'externa' : 'interna'} aplicada.`);
-    } catch { avisar('Não foi possível ler a imagem. Use PNG, JPG, WebP ou SVG.'); }
+    } catch { avisar('Não foi possível ler a imagem. Use PNG, JPG, WebP, SVG ou PDF.'); }
   };
   r.readAsDataURL(arq);
 });
