@@ -172,6 +172,12 @@ function montarPainel() {
       <label class="inline"><input type="checkbox" id="pInt" ${p.interno ? 'checked' : ''}>Fica por dentro</label>
       <button id="pBase" class="wide">Usar como base</button>` : '<p class="hint">A base fica parada e os outros painéis dobram a partir dela.</p>'));
 }
+$('#painelBox').addEventListener('input', e => {
+  if (e.target.id !== 'pAng' || !painelSel) return;
+  const a = estado.importada.ajustes[painelSel] ||= {};
+  a.angle = Math.max(-180, Math.min(180, +e.target.value || 0));
+  reconstruir(false);
+});
 $('#painelBox').addEventListener('change', e => {
   const imp = estado.importada, id = e.target.id;
   if (id === 'eixo') imp.eixo = e.target.value;

@@ -388,18 +388,18 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
       const hInc = dimAoLongo(p, nPerp);
       if (D > 10 && hInc > (D / 2) * 1.05) {
         const theta = +(Math.asin(Math.min(0.98, (D / 2) / hInc)) * 180 / Math.PI).toFixed(2);
-        p.angle = theta;
-        alca.angle = theta;
-        alca.interno = !p.interno;
+        if (ajustes?.[p.id]?.angle == null) p.angle = theta;
+        if (ajustes?.[alca.id]?.angle == null) alca.angle = theta;
+        if (ajustes?.[alca.id]?.interno == null) alca.interno = !p.interno;
         // Se a alça continua do outro lado (ex.: X85: alca1 -> alca2 -> inclinado2)
         const alca2 = filhosDe(alca.id).find(q => q.hinge && !q.curve && Math.abs(((q.hinge[1][0] - q.hinge[0][0]) * eh[0] + (q.hinge[1][1] - q.hinge[0][1]) * eh[1]) / Math.hypot(q.hinge[1][0] - q.hinge[0][0], q.hinge[1][1] - q.hinge[0][1])) > 0.94);
         if (alca2) {
-          alca2.angle = 180;
-          alca2.interno = false;
+          if (ajustes?.[alca2.id]?.angle == null) alca2.angle = 180;
+          if (ajustes?.[alca2.id]?.interno == null) alca2.interno = false;
           const inc2 = filhosDe(alca2.id).find(q => q.hinge && !q.curve && Math.abs(((q.hinge[1][0] - q.hinge[0][0]) * eh[0] + (q.hinge[1][1] - q.hinge[0][1]) * eh[1]) / Math.hypot(q.hinge[1][0] - q.hinge[0][0], q.hinge[1][1] - q.hinge[0][1])) > 0.94);
           if (inc2) {
-            inc2.angle = theta;
-            inc2.interno = !alca.interno;
+            if (ajustes?.[inc2.id]?.angle == null) inc2.angle = theta;
+            if (ajustes?.[inc2.id]?.interno == null) inc2.interno = !alca.interno;
           }
         }
       }
