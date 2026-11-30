@@ -1456,6 +1456,12 @@ function Viewer3D(canvas) {
     return [t*x*x+c, t*x*y+s*z, t*x*z-s*y, 0, t*x*y-s*z, t*y*y+c, t*y*z+s*x, 0, t*x*z+s*y, t*y*z-s*x, t*z*z+c, 0, 0, 0, 0, 1]; };
   const tfm = (M, [x, y, z]) => [M[0]*x + M[4]*y + M[8]*z + M[12], M[1]*x + M[5]*y + M[9]*z + M[13], M[2]*x + M[6]*y + M[10]*z + M[14]];
   const rotV = (M, [x, y, z]) => [M[0]*x + M[4]*y + M[8]*z, M[1]*x + M[5]*y + M[9]*z, M[2]*x + M[6]*y + M[10]*z];
+  const ortho = M => {
+    const n3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cr3 = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+    const x = n3([M[0], M[1], M[2]]), z = n3(cr3(x, [M[4], M[5], M[6]])), y = cr3(z, x);
+    return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, 0, 0, 0, 1];
+  };
   const sinc = x => Math.abs(x) < 1e-4 ? 1 - x * x / 6 : Math.sin(x) / x;
 
   function triangular(pts) {
@@ -1539,7 +1545,7 @@ function Viewer3D(canvas) {
   };
 
   let panels = [], byId = {}, box = [0, 0, 1, 1], thick = .5, axis = 'z', fold = 1, tear = 0, hl = null, wire = false, pending = 0;
-  const cam = { yaw: -0.6, pitch: 0.38, dist: 2.7, panX: 0, panY: 0 };
+  const cam = { rot: mul(R([1, 0, 0], 0.38), R([0, 1, 0], -0.6)), dist: 2.7, panX: 0, panY: 0 };
   const tex = [gl.createTexture(), gl.createTexture()];
   function setTexture(i, src) {
     const c = document.createElement('canvas'); c.width = c.height = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -1740,7 +1746,7 @@ function Viewer3D(canvas) {
     const asp = w / h, f = 1 / Math.tan(0.32), d = radius * cam.dist * 1.45 / Math.min(1, asp);
     const near = radius * .05, far = d + radius * 40;
     const proj = [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
-    const view = mul(T(cam.panX * radius, cam.panY * radius, -d), mul(R([1, 0, 0], cam.pitch), mul(R([0, 1, 0], cam.yaw), T(-c[0], -c[1], -c[2]))));
+    const view = mul(T(cam.panX * radius, cam.panY * radius, -d), mul(cam.rot, T(-c[0], -c[1], -c[2])));
     gl.uniformMatrix4fv(loc.VP, false, mul(proj, view));
     gl.uniform4fv(loc.box, box); gl.uniform1i(loc.ext, 0); gl.uniform1i(loc.int_, 1);
 
@@ -1804,8 +1810,7 @@ function Viewer3D(canvas) {
         cam.panY -= dy * px2pan;
         canvas.style.cursor = 'move';
       } else {
-        cam.yaw += dx * .009;
-        cam.pitch += dy * .009;
+        cam.rot = ortho(mul(R([1, 0, 0], dy * .011), mul(R([0, 1, 0], dx * .011), cam.rot)));
       }
     }
     else { const [a, b] = [...ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -1816,7 +1821,8 @@ function Viewer3D(canvas) {
   canvas.tabIndex = 0;
   canvas.addEventListener('keydown', e => {
     const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key];
-    if (k) { cam.yaw += k[0]; cam.pitch += k[1]; } else if (e.key === '+' || e.key === '=') cam.dist *= .9;
+    if (k) cam.rot = ortho(mul(R([1, 0, 0], k[1]), mul(R([0, 1, 0], k[0]), cam.rot)));
+    else if (e.key === '+' || e.key === '=') cam.dist *= .9;
     else if (e.key === '-') cam.dist *= 1.1; else return;
     e.preventDefault(); draw();
   });
@@ -1827,7 +1833,7 @@ function Viewer3D(canvas) {
     setTear(v) { tear = v; draw(); },
     setHighlight(id) { if (hl !== id) { hl = id; draw(); } },
     setWireframe(w) { wire = !!w; draw(); },
-    setView(yaw, pitch) { cam.yaw = yaw; cam.pitch = pitch; cam.dist = 2.7; cam.panX = 0; cam.panY = 0; draw(); },
+    setView(yaw, pitch) { cam.rot = mul(R([1, 0, 0], pitch), R([0, 1, 0], yaw)); cam.dist = 2.7; cam.panX = 0; cam.panY = 0; draw(); },
     snapshot() { render(); return canvas.toDataURL('image/png'); }
   };
 }
