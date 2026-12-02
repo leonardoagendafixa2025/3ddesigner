@@ -5155,7 +5155,7 @@ function syncMontagem3D() {
   } else {
     viewer.setTransform(ativa.pos, ativa.rot);
     const extrasList = pecas
-      .filter((_, i) => i !== pecaAtiva)
+      .filter((p, i) => i !== pecaAtiva && p.model3d)
       .map(p => ({ model: p.model3d, ext: p.extCanvas, int: p.intCanvas, pos: p.pos, rot: p.rot, visible: p.visible }));
     viewer.setExtras(extrasList);
   }
