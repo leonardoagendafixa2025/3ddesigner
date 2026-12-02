@@ -757,7 +757,7 @@ function dielineDXF() {
   }
   par(0, 'ENDSEC', 0, 'EOF'); return o.join('\r\n') + '\r\n';
 }
-function projetoHTML() {
+function projetoHTML(nomeCustom) {
   const a = caixaArte(), m = MODELOS[estado.modelo];
   const temJanela = furos.length > 0 || estado.desenhos.some(d => d.camada === 'cut' && d.tipo !== 'line');
   const url = (c, jan) => c.toDataURL(jan ? 'image/png' : 'image/jpeg', .92);
@@ -778,7 +778,7 @@ function projetoHTML() {
     ext: url(tex.ext, temJanela), int: url(tex.int, temJanela),
     mainPos, mainRot, extras: extrasData
   }).replace(/</g, '\\u003c');
-  const titulo = esc($('#nome').value);
+  const titulo = esc(nomeCustom || $('#nome').value);
   const medidas = pecas.length > 1 ? `${pecas.length} peças montadas` : (estado.modelo === 'importada' ? `planificado ${fmt(geo.bbox.w)} × ${fmt(geo.bbox.h)} mm` : `${fmt(estado.p.L)} × ${fmt(estado.p.W)} × ${fmt(estado.p.D)} mm`);
   const fim = '<' + '/script>';
   return `<!doctype html>
@@ -825,7 +825,13 @@ ${fim}</body></html>`;
 }
 $('#exportar').onclick = () => {
   const t = $('#expSel').value;
-  if (t === 'html') baixar(`${slug()}-3d.html`, projetoHTML(), 'text/html');
+  if (t === 'html') {
+    const padrao = (pecas.length > 1 ? pecas[0]?.nome : '') || $('#nome').value;
+    const nomeCli = pecas.length > 1 ? prompt('Nome do projeto no HTML 3D para o cliente:', padrao) : padrao;
+    if (nomeCli === null) return;
+    const arqNome = (nomeCli.trim() || slug()).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || slug();
+    baixar(`${arqNome}-3d.html`, projetoHTML(nomeCli.trim() || padrao), 'text/html');
+  }
   if (t === 'svg') baixar(`${slug()}-dieline.svg`, dielineSVG(false), 'image/svg+xml');
   if (t === 'dxf') baixar(`${slug()}-dieline.dxf`, dielineDXF(), 'application/dxf');
   if (t === 'png') {
