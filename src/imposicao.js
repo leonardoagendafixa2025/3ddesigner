@@ -696,5 +696,84 @@ const Imposicao = (() => {
     return { layouts: unicos, nearMiss };
   }
 
-  return { FOLHAS_PADRAO, prepararPeca, otimizar, mesclarSegmentos };
+  /* Empacotamento de kits completos (Caixa + Berço + Luva) na mesma folha */
+  function otimizarConjunto(itens, cfg) {
+    const uW = cfg.sheetW - cfg.margL - cfg.margR;
+    const uH = cfg.sheetH - cfg.margT - cfg.gripper;
+    const gap = cfg.gap || 0;
+    if (uW <= 0 || uH <= 0 || !itens?.length) return { layouts: [], nearMiss: null };
+
+    const angsPermitidos = cfg.grain === '0_180' ? [0] : cfg.grain === '90_270' ? [90] : cfg.grain === '0_only' ? [0] : [0, 90];
+
+    const tentarOrdem = (ordem) => {
+      // Shelf packing: cada prateleira tem { y, h, x }
+      let shelves = [], poses = [], kits = 0;
+      const tentarColocar = (shList, item) => {
+        let best = null;
+        for (const ang of angsPermitidos) {
+          const s = item.peca.orientacoes[ang];
+          if (!s || s.w > uW + 1e-4 || s.h > uH + 1e-4) continue;
+          // Tenta encaixar em prateleira existente
+          for (let i = 0; i < shList.length; i++) {
+            const sh = shList[i];
+            const nx = sh.x === 0 ? 0 : sh.x + gap;
+            if (nx + s.w <= uW + 1e-4 && s.h <= sh.h + 1e-4) {
+              const score = (sh.h - s.h) * 1000 + nx;
+              if (!best || score < best.score) best = { shIdx: i, x: nx, y: sh.y, ang, s, score };
+            }
+          }
+          // Ou abre nova prateleira abaixo
+          const topY = shList.length ? shList[shList.length - 1].y + shList[shList.length - 1].h + gap : 0;
+          if (topY + s.h <= uH + 1e-4) {
+            const score = 1e6 + topY * 10 + s.h;
+            if (!best || score < best.score) best = { shIdx: -1, x: 0, y: topY, ang, s, score };
+          }
+        }
+        return best;
+      };
+
+      while (kits < 200) {
+        const shCopy = shelves.map(sh => ({ ...sh }));
+        const kitPoses = [];
+        let ok = true;
+        for (const item of ordem) {
+          const b = tentarColocar(shCopy, item);
+          if (!b) { ok = false; break; }
+          if (b.shIdx >= 0) shCopy[b.shIdx].x = b.x + b.s.w;
+          else shCopy.push({ y: b.y, h: b.s.h, x: b.x + b.s.w });
+          kitPoses.push({
+            x: b.x, y: b.y, ang: b.ang, s: b.s,
+            area: item.peca.area, cutLen: item.peca.cutLen, creaseLen: item.peca.creaseLen,
+            pecaNome: item.nome
+          });
+        }
+        if (!ok) break;
+        shelves = shCopy;
+        poses.push(...kitPoses);
+        kits++;
+      }
+      if (!poses.length) return null;
+      const maxX = Math.max(...poses.map(p => p.x + p.s.w));
+      const maxY = Math.max(...poses.map(p => p.y + p.s.h));
+      const offX = cfg.margL + Math.max(0, (uW - maxX) / 2);
+      const offY = cfg.margT + (cfg.centerVert ? Math.max(0, (uH - maxY) / 2) : Math.max(0, uH - maxY));
+      const finalPoses = poses.map(p => ({ ...p, x: p.x + offX, y: p.y + offY }));
+      return {
+        nome: `Kit combinado (${kits} kit${kits > 1 ? 's' : ''} · ${finalPoses.length} peças)`,
+        poses: finalPoses,
+        count: finalPoses.length,
+        kits,
+        maxY
+      };
+    };
+
+    const porArea = [...itens].sort((a, b) => b.peca.area - a.peca.area);
+    const porAlt = [...itens].sort((a, b) => Math.max(b.peca.w0, b.peca.h0) - Math.max(a.peca.w0, a.peca.h0));
+    const cands = [tentarOrdem(porArea), tentarOrdem(porAlt), tentarOrdem(itens)].filter(Boolean);
+    if (!cands.length) return { layouts: [], nearMiss: null };
+    cands.sort((a, b) => b.kits - a.kits || a.maxY - b.maxY);
+    return { layouts: [cands[0]], nearMiss: null };
+  }
+
+  return { FOLHAS_PADRAO, prepararPeca, otimizar, otimizarConjunto, mesclarSegmentos };
 })();

@@ -1226,6 +1226,18 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
   </main>
 
   <aside class="impParams" aria-label="Parâmetros da folha e encaixe">
+    <div id="impMtgBox" hidden>
+      <h2>Peças na folha</h2>
+      <label class="full">Modo
+        <select id="impMtgModo">
+          <option value="juntas">Juntas (kit na mesma folha)</option>
+          <option value="separada">Separada (1 peça por folha)</option>
+        </select>
+      </label>
+      <label class="full" id="impMtgPecaWrap" hidden>Peça
+        <select id="impMtgPeca"></select>
+      </label>
+    </div>
     <h2>Folha / Chapa</h2>
     <label class="full">Formato<select id="impFolha"></select></label>
     <div class="campos">
@@ -3437,7 +3449,86 @@ const Imposicao = (() => {
     return { layouts: unicos, nearMiss };
   }
 
-  return { FOLHAS_PADRAO, prepararPeca, otimizar, mesclarSegmentos };
+  /* Empacotamento de kits completos (Caixa + Berço + Luva) na mesma folha */
+  function otimizarConjunto(itens, cfg) {
+    const uW = cfg.sheetW - cfg.margL - cfg.margR;
+    const uH = cfg.sheetH - cfg.margT - cfg.gripper;
+    const gap = cfg.gap || 0;
+    if (uW <= 0 || uH <= 0 || !itens?.length) return { layouts: [], nearMiss: null };
+
+    const angsPermitidos = cfg.grain === '0_180' ? [0] : cfg.grain === '90_270' ? [90] : cfg.grain === '0_only' ? [0] : [0, 90];
+
+    const tentarOrdem = (ordem) => {
+      // Shelf packing: cada prateleira tem { y, h, x }
+      let shelves = [], poses = [], kits = 0;
+      const tentarColocar = (shList, item) => {
+        let best = null;
+        for (const ang of angsPermitidos) {
+          const s = item.peca.orientacoes[ang];
+          if (!s || s.w > uW + 1e-4 || s.h > uH + 1e-4) continue;
+          // Tenta encaixar em prateleira existente
+          for (let i = 0; i < shList.length; i++) {
+            const sh = shList[i];
+            const nx = sh.x === 0 ? 0 : sh.x + gap;
+            if (nx + s.w <= uW + 1e-4 && s.h <= sh.h + 1e-4) {
+              const score = (sh.h - s.h) * 1000 + nx;
+              if (!best || score < best.score) best = { shIdx: i, x: nx, y: sh.y, ang, s, score };
+            }
+          }
+          // Ou abre nova prateleira abaixo
+          const topY = shList.length ? shList[shList.length - 1].y + shList[shList.length - 1].h + gap : 0;
+          if (topY + s.h <= uH + 1e-4) {
+            const score = 1e6 + topY * 10 + s.h;
+            if (!best || score < best.score) best = { shIdx: -1, x: 0, y: topY, ang, s, score };
+          }
+        }
+        return best;
+      };
+
+      while (kits < 200) {
+        const shCopy = shelves.map(sh => ({ ...sh }));
+        const kitPoses = [];
+        let ok = true;
+        for (const item of ordem) {
+          const b = tentarColocar(shCopy, item);
+          if (!b) { ok = false; break; }
+          if (b.shIdx >= 0) shCopy[b.shIdx].x = b.x + b.s.w;
+          else shCopy.push({ y: b.y, h: b.s.h, x: b.x + b.s.w });
+          kitPoses.push({
+            x: b.x, y: b.y, ang: b.ang, s: b.s,
+            area: item.peca.area, cutLen: item.peca.cutLen, creaseLen: item.peca.creaseLen,
+            pecaNome: item.nome
+          });
+        }
+        if (!ok) break;
+        shelves = shCopy;
+        poses.push(...kitPoses);
+        kits++;
+      }
+      if (!poses.length) return null;
+      const maxX = Math.max(...poses.map(p => p.x + p.s.w));
+      const maxY = Math.max(...poses.map(p => p.y + p.s.h));
+      const offX = cfg.margL + Math.max(0, (uW - maxX) / 2);
+      const offY = cfg.margT + (cfg.centerVert ? Math.max(0, (uH - maxY) / 2) : Math.max(0, uH - maxY));
+      const finalPoses = poses.map(p => ({ ...p, x: p.x + offX, y: p.y + offY }));
+      return {
+        nome: `Kit combinado (${kits} kit${kits > 1 ? 's' : ''} · ${finalPoses.length} peças)`,
+        poses: finalPoses,
+        count: finalPoses.length,
+        kits,
+        maxY
+      };
+    };
+
+    const porArea = [...itens].sort((a, b) => b.peca.area - a.peca.area);
+    const porAlt = [...itens].sort((a, b) => Math.max(b.peca.w0, b.peca.h0) - Math.max(a.peca.w0, a.peca.h0));
+    const cands = [tentarOrdem(porArea), tentarOrdem(porAlt), tentarOrdem(itens)].filter(Boolean);
+    if (!cands.length) return { layouts: [], nearMiss: null };
+    cands.sort((a, b) => b.kits - a.kits || a.maxY - b.maxY);
+    return { layouts: [cands[0]], nearMiss: null };
+  }
+
+  return { FOLHAS_PADRAO, prepararPeca, otimizar, otimizarConjunto, mesclarSegmentos };
 })();
 
 (() => {
@@ -4659,13 +4750,14 @@ function atualizarPainelImposicao() {
   const ativas = posesAtivasLayout(layout);
   const count = ativas.length;
   const areaFolha = cfg.sheetW * cfg.sheetH;
-  const aprov = areaFolha > 0 ? (count * impPeca.area / areaFolha) * 100 : 0;
+  const somaArea = ativas.reduce((s, p) => s + (p.area ?? impPeca.area), 0);
+  const aprov = areaFolha > 0 ? (somaArea / areaFolha) * 100 : 0;
   const apara = Math.max(0, 100 - aprov);
   const cuts = cortesFolha(ativas, cfg.dedup);
-  const rawLen = count * impPeca.cutLen;
+  const rawLen = ativas.reduce((s, p) => s + (p.cutLen ?? impPeca.cutLen), 0);
   const cutLen = cuts.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
   const econ = Math.max(0, rawLen - cutLen);
-  const creaseLen = count * impPeca.creaseLen;
+  const creaseLen = ativas.reduce((s, p) => s + (p.creaseLen ?? impPeca.creaseLen), 0);
   const corBar = aprov >= 68 ? 'var(--bleed)' : aprov >= 48 ? '#d97706' : 'var(--cut)';
 
   const b = ativas.reduce((u, p) => ({
@@ -4777,14 +4869,30 @@ function desenharImposicao() {
     layout.poses.forEach((p, idx) => {
       const off = impDesativadas.has(idx);
       if (!off) ativas.push(p);
-      const tf = `translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) ${rotTransformStr(p.s.ang, w0, h0)}`;
-      out.push(`<g class="imp-pose${off ? ' off' : ''}" data-imp-pose="${idx}" transform="${tf}">`);
-      if (showBleed) out.push(`<path d="${panelsD}" fill="none" stroke="var(--bleed)" stroke-opacity=".32" stroke-width="${2 * BLEED}" stroke-linejoin="round"/>`);
-      out.push(`<use href="#impBase"/>`);
-      if (idx === impHover) out.push(`<path d="${panelsD}" fill="var(--accent)" fill-opacity=".22"/>`);
-      out.push(`</g>`);
-      if (showDims && !off && p.s.w * impView.s > 36 && p.s.h * impView.s > 22) {
-        out.push(`<text x="${p.x + p.s.w / 2}" y="${p.y + p.s.h / 2 + 4 * px}" text-anchor="middle" font-size="${11 * px}" font-weight="700" paint-order="stroke" stroke="var(--sheet)" stroke-width="${3 * px}" pointer-events="none">#${idx + 1} · ${p.s.ang}°</text>`);
+      if (p.pecaNome) {
+        const segD = list => list.map(([a, b]) => `M${a[0].toFixed(2)} ${a[1].toFixed(2)}L${b[0].toFixed(2)} ${b[1].toFixed(2)}`).join('');
+        const polyD = p.s.rawPolys.map(pts => `M${pts.map(q => q.map(v => v.toFixed(2)).join(' ')).join('L')}Z`).join('');
+        out.push(`<g class="imp-pose${off ? ' off' : ''}" data-imp-pose="${idx}" transform="translate(${p.x.toFixed(2)},${p.y.toFixed(2)})">`);
+        if (showBleed) out.push(`<path d="${polyD}" fill="none" stroke="var(--bleed)" stroke-opacity=".32" stroke-width="${2 * BLEED}" stroke-linejoin="round"/>`);
+        out.push(`<path d="${polyD}" fill="var(--sheet)"/>`);
+        if (p.s.creases.length) out.push(`<path d="${segD(p.s.creases)}" fill="none" stroke="var(--crease)" stroke-width="${1.15 * px}" stroke-dasharray="${5 * px} ${3 * px}"/>`);
+        if (p.s.perfs?.length) out.push(`<path d="${segD(p.s.perfs)}" fill="none" stroke="var(--perf)" stroke-width="${1.25 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`);
+        if (!cfg.dedup && p.s.cuts.length) out.push(`<path d="${segD(p.s.cuts)}" fill="none" stroke="var(--cut)" stroke-width="${1.35 * px}"/>`);
+        if (idx === impHover) out.push(`<path d="${polyD}" fill="var(--accent)" fill-opacity=".22"/>`);
+        out.push(`</g>`);
+        if (showDims && !off && p.s.w * impView.s > 36 && p.s.h * impView.s > 22) {
+          out.push(`<text x="${p.x + p.s.w / 2}" y="${p.y + p.s.h / 2 + 4 * px}" text-anchor="middle" font-size="${10.5 * px}" font-weight="700" paint-order="stroke" stroke="var(--sheet)" stroke-width="${3 * px}" pointer-events="none">${esc(p.pecaNome)} · ${p.s.ang}°</text>`);
+        }
+      } else {
+        const tf = `translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) ${rotTransformStr(p.s.ang, w0, h0)}`;
+        out.push(`<g class="imp-pose${off ? ' off' : ''}" data-imp-pose="${idx}" transform="${tf}">`);
+        if (showBleed) out.push(`<path d="${panelsD}" fill="none" stroke="var(--bleed)" stroke-opacity=".32" stroke-width="${2 * BLEED}" stroke-linejoin="round"/>`);
+        out.push(`<use href="#impBase"/>`);
+        if (idx === impHover) out.push(`<path d="${panelsD}" fill="var(--accent)" fill-opacity=".22"/>`);
+        out.push(`</g>`);
+        if (showDims && !off && p.s.w * impView.s > 36 && p.s.h * impView.s > 22) {
+          out.push(`<text x="${p.x + p.s.w / 2}" y="${p.y + p.s.h / 2 + 4 * px}" text-anchor="middle" font-size="${11 * px}" font-weight="700" paint-order="stroke" stroke="var(--sheet)" stroke-width="${3 * px}" pointer-events="none">#${idx + 1} · ${p.s.ang}°</text>`);
+        }
       }
     });
 
@@ -4819,13 +4927,44 @@ function desenharImposicao() {
 
 function recalcularImposicao(enquadrar = false) {
   if (!geo || !paineis.length) return;
-  impPeca = Imposicao.prepararPeca(paineis, geo, estado.desenhos);
   const cfg = lerCfgImposicao();
-  impRes = Imposicao.otimizar(impPeca, cfg, true);
+  const mtgBox = $('#impMtgBox');
+  if (typeof pecas !== 'undefined' && pecas.length > 1) {
+    salvarPecaAtual();
+    mtgBox.hidden = false;
+    const selP = $('#impMtgPeca');
+    const prevIdx = selP.value !== '' ? +selP.value : pecaAtiva;
+    selP.innerHTML = pecas.map((p, i) => `<option value="${i}">${i + 1}. ${esc(p.nome)}</option>`).join('');
+    selP.value = String(Math.min(pecas.length - 1, Math.max(0, prevIdx)));
+    const modo = $('#impMtgModo').value;
+    $('#impMtgPecaWrap').hidden = modo !== 'separada';
+    if (modo === 'juntas') {
+      const itens = pecas.map(p => ({
+        nome: p.nome,
+        peca: Imposicao.prepararPeca(p.model3d.panels, p.geo, p.estado.desenhos)
+      })).filter(x => x.peca);
+      impPeca = itens[0]?.peca || Imposicao.prepararPeca(paineis, geo, estado.desenhos);
+      impRes = Imposicao.otimizarConjunto(itens, cfg);
+    } else {
+      const alvo = pecas[+selP.value] || pecas[pecaAtiva];
+      impPeca = Imposicao.prepararPeca(alvo.model3d.panels, alvo.geo, alvo.estado.desenhos);
+      impRes = Imposicao.otimizar(impPeca, cfg, true);
+      if (alvo !== pecas[pecaAtiva] && impRes.layouts.length) {
+        impRes.layouts.forEach(l => l.poses.forEach(ps => ps.pecaNome = alvo.nome));
+      }
+    }
+  } else {
+    if (mtgBox) mtgBox.hidden = true;
+    impPeca = Imposicao.prepararPeca(paineis, geo, estado.desenhos);
+    impRes = Imposicao.otimizar(impPeca, cfg, true);
+  }
   impIdx = 0; impDesativadas.clear();
   atualizarPainelImposicao();
   if (enquadrar) enquadrarImposicao();
 }
+
+$('#impMtgModo')?.addEventListener('change', () => recalcularImposicao(false));
+$('#impMtgPeca')?.addEventListener('change', () => recalcularImposicao(false));
 
 /* Eventos dos parâmetros e controles da Imposição */
 $('#impFolha').addEventListener('change', e => {
@@ -5136,6 +5275,7 @@ function salvarPecaAtual() {
   Object.assign(pecas[pecaAtiva], {
     nome: $('#nome').value || `Peça ${pecaAtiva + 1}`,
     estado: structuredClone(estado),
+    geo: structuredClone(geo),
     model3d: { panels: structuredClone(paineis), box: [b.x, b.y, b.w, b.h], thickness: estado.p.th, axis: eixo },
     extCanvas: clonarCanvas(tex.ext),
     intCanvas: clonarCanvas(tex.int)

@@ -962,6 +962,7 @@ function salvarPecaAtual() {
   Object.assign(pecas[pecaAtiva], {
     nome: $('#nome').value || `Peça ${pecaAtiva + 1}`,
     estado: structuredClone(estado),
+    geo: structuredClone(geo),
     model3d: { panels: structuredClone(paineis), box: [b.x, b.y, b.w, b.h], thickness: estado.p.th, axis: eixo },
     extCanvas: clonarCanvas(tex.ext),
     intCanvas: clonarCanvas(tex.int)

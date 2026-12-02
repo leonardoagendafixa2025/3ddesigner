@@ -143,6 +143,18 @@
   </main>
 
   <aside class="impParams" aria-label="Parâmetros da folha e encaixe">
+    <div id="impMtgBox" hidden>
+      <h2>Peças na folha</h2>
+      <label class="full">Modo
+        <select id="impMtgModo">
+          <option value="juntas">Juntas (kit na mesma folha)</option>
+          <option value="separada">Separada (1 peça por folha)</option>
+        </select>
+      </label>
+      <label class="full" id="impMtgPecaWrap" hidden>Peça
+        <select id="impMtgPeca"></select>
+      </label>
+    </div>
     <h2>Folha / Chapa</h2>
     <label class="full">Formato<select id="impFolha"></select></label>
     <div class="campos">

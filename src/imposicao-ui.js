@@ -82,13 +82,14 @@ function atualizarPainelImposicao() {
   const ativas = posesAtivasLayout(layout);
   const count = ativas.length;
   const areaFolha = cfg.sheetW * cfg.sheetH;
-  const aprov = areaFolha > 0 ? (count * impPeca.area / areaFolha) * 100 : 0;
+  const somaArea = ativas.reduce((s, p) => s + (p.area ?? impPeca.area), 0);
+  const aprov = areaFolha > 0 ? (somaArea / areaFolha) * 100 : 0;
   const apara = Math.max(0, 100 - aprov);
   const cuts = cortesFolha(ativas, cfg.dedup);
-  const rawLen = count * impPeca.cutLen;
+  const rawLen = ativas.reduce((s, p) => s + (p.cutLen ?? impPeca.cutLen), 0);
   const cutLen = cuts.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
   const econ = Math.max(0, rawLen - cutLen);
-  const creaseLen = count * impPeca.creaseLen;
+  const creaseLen = ativas.reduce((s, p) => s + (p.creaseLen ?? impPeca.creaseLen), 0);
   const corBar = aprov >= 68 ? 'var(--bleed)' : aprov >= 48 ? '#d97706' : 'var(--cut)';
 
   const b = ativas.reduce((u, p) => ({
@@ -200,14 +201,30 @@ function desenharImposicao() {
     layout.poses.forEach((p, idx) => {
       const off = impDesativadas.has(idx);
       if (!off) ativas.push(p);
-      const tf = `translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) ${rotTransformStr(p.s.ang, w0, h0)}`;
-      out.push(`<g class="imp-pose${off ? ' off' : ''}" data-imp-pose="${idx}" transform="${tf}">`);
-      if (showBleed) out.push(`<path d="${panelsD}" fill="none" stroke="var(--bleed)" stroke-opacity=".32" stroke-width="${2 * BLEED}" stroke-linejoin="round"/>`);
-      out.push(`<use href="#impBase"/>`);
-      if (idx === impHover) out.push(`<path d="${panelsD}" fill="var(--accent)" fill-opacity=".22"/>`);
-      out.push(`</g>`);
-      if (showDims && !off && p.s.w * impView.s > 36 && p.s.h * impView.s > 22) {
-        out.push(`<text x="${p.x + p.s.w / 2}" y="${p.y + p.s.h / 2 + 4 * px}" text-anchor="middle" font-size="${11 * px}" font-weight="700" paint-order="stroke" stroke="var(--sheet)" stroke-width="${3 * px}" pointer-events="none">#${idx + 1} · ${p.s.ang}°</text>`);
+      if (p.pecaNome) {
+        const segD = list => list.map(([a, b]) => `M${a[0].toFixed(2)} ${a[1].toFixed(2)}L${b[0].toFixed(2)} ${b[1].toFixed(2)}`).join('');
+        const polyD = p.s.rawPolys.map(pts => `M${pts.map(q => q.map(v => v.toFixed(2)).join(' ')).join('L')}Z`).join('');
+        out.push(`<g class="imp-pose${off ? ' off' : ''}" data-imp-pose="${idx}" transform="translate(${p.x.toFixed(2)},${p.y.toFixed(2)})">`);
+        if (showBleed) out.push(`<path d="${polyD}" fill="none" stroke="var(--bleed)" stroke-opacity=".32" stroke-width="${2 * BLEED}" stroke-linejoin="round"/>`);
+        out.push(`<path d="${polyD}" fill="var(--sheet)"/>`);
+        if (p.s.creases.length) out.push(`<path d="${segD(p.s.creases)}" fill="none" stroke="var(--crease)" stroke-width="${1.15 * px}" stroke-dasharray="${5 * px} ${3 * px}"/>`);
+        if (p.s.perfs?.length) out.push(`<path d="${segD(p.s.perfs)}" fill="none" stroke="var(--perf)" stroke-width="${1.25 * px}" stroke-dasharray="${3 * px} ${2.5 * px}"/>`);
+        if (!cfg.dedup && p.s.cuts.length) out.push(`<path d="${segD(p.s.cuts)}" fill="none" stroke="var(--cut)" stroke-width="${1.35 * px}"/>`);
+        if (idx === impHover) out.push(`<path d="${polyD}" fill="var(--accent)" fill-opacity=".22"/>`);
+        out.push(`</g>`);
+        if (showDims && !off && p.s.w * impView.s > 36 && p.s.h * impView.s > 22) {
+          out.push(`<text x="${p.x + p.s.w / 2}" y="${p.y + p.s.h / 2 + 4 * px}" text-anchor="middle" font-size="${10.5 * px}" font-weight="700" paint-order="stroke" stroke="var(--sheet)" stroke-width="${3 * px}" pointer-events="none">${esc(p.pecaNome)} · ${p.s.ang}°</text>`);
+        }
+      } else {
+        const tf = `translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) ${rotTransformStr(p.s.ang, w0, h0)}`;
+        out.push(`<g class="imp-pose${off ? ' off' : ''}" data-imp-pose="${idx}" transform="${tf}">`);
+        if (showBleed) out.push(`<path d="${panelsD}" fill="none" stroke="var(--bleed)" stroke-opacity=".32" stroke-width="${2 * BLEED}" stroke-linejoin="round"/>`);
+        out.push(`<use href="#impBase"/>`);
+        if (idx === impHover) out.push(`<path d="${panelsD}" fill="var(--accent)" fill-opacity=".22"/>`);
+        out.push(`</g>`);
+        if (showDims && !off && p.s.w * impView.s > 36 && p.s.h * impView.s > 22) {
+          out.push(`<text x="${p.x + p.s.w / 2}" y="${p.y + p.s.h / 2 + 4 * px}" text-anchor="middle" font-size="${11 * px}" font-weight="700" paint-order="stroke" stroke="var(--sheet)" stroke-width="${3 * px}" pointer-events="none">#${idx + 1} · ${p.s.ang}°</text>`);
+        }
       }
     });
 
@@ -242,13 +259,44 @@ function desenharImposicao() {
 
 function recalcularImposicao(enquadrar = false) {
   if (!geo || !paineis.length) return;
-  impPeca = Imposicao.prepararPeca(paineis, geo, estado.desenhos);
   const cfg = lerCfgImposicao();
-  impRes = Imposicao.otimizar(impPeca, cfg, true);
+  const mtgBox = $('#impMtgBox');
+  if (typeof pecas !== 'undefined' && pecas.length > 1) {
+    salvarPecaAtual();
+    mtgBox.hidden = false;
+    const selP = $('#impMtgPeca');
+    const prevIdx = selP.value !== '' ? +selP.value : pecaAtiva;
+    selP.innerHTML = pecas.map((p, i) => `<option value="${i}">${i + 1}. ${esc(p.nome)}</option>`).join('');
+    selP.value = String(Math.min(pecas.length - 1, Math.max(0, prevIdx)));
+    const modo = $('#impMtgModo').value;
+    $('#impMtgPecaWrap').hidden = modo !== 'separada';
+    if (modo === 'juntas') {
+      const itens = pecas.map(p => ({
+        nome: p.nome,
+        peca: Imposicao.prepararPeca(p.model3d.panels, p.geo, p.estado.desenhos)
+      })).filter(x => x.peca);
+      impPeca = itens[0]?.peca || Imposicao.prepararPeca(paineis, geo, estado.desenhos);
+      impRes = Imposicao.otimizarConjunto(itens, cfg);
+    } else {
+      const alvo = pecas[+selP.value] || pecas[pecaAtiva];
+      impPeca = Imposicao.prepararPeca(alvo.model3d.panels, alvo.geo, alvo.estado.desenhos);
+      impRes = Imposicao.otimizar(impPeca, cfg, true);
+      if (alvo !== pecas[pecaAtiva] && impRes.layouts.length) {
+        impRes.layouts.forEach(l => l.poses.forEach(ps => ps.pecaNome = alvo.nome));
+      }
+    }
+  } else {
+    if (mtgBox) mtgBox.hidden = true;
+    impPeca = Imposicao.prepararPeca(paineis, geo, estado.desenhos);
+    impRes = Imposicao.otimizar(impPeca, cfg, true);
+  }
   impIdx = 0; impDesativadas.clear();
   atualizarPainelImposicao();
   if (enquadrar) enquadrarImposicao();
 }
+
+$('#impMtgModo')?.addEventListener('change', () => recalcularImposicao(false));
+$('#impMtgPeca')?.addEventListener('change', () => recalcularImposicao(false));
 
 /* Eventos dos parâmetros e controles da Imposição */
 $('#impFolha').addEventListener('change', e => {
