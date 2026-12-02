@@ -911,7 +911,7 @@ function adicionarPeca() {
   } else salvarPecaAtual();
   const nova = {
     nome: `Peça ${pecas.length + 1}`,
-    estado: { modelo: 'maleta', p: { ...MODELOS.maleta.padrao }, faces: { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') }, desenhos: [], exemplo: false, importada: null },
+    estado: { ...structuredClone(estado), faces: { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') }, desenhos: [], exemplo: false },
     pos: [0, 0, 0], rot: [0, 0, 0], visible: true
   };
   pecas.push(nova);
