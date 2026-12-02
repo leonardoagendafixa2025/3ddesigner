@@ -4352,6 +4352,7 @@ $('#fProj').onchange = e => {
         // Reconstrói model3d e texturas de cada peça para que todas apareçam juntas no 3D
         for (let idx = 0; idx < pecas.length; idx++) {
           pecaAtiva = idx;
+          $('#nome').value = pecas[idx].nome;
           Object.assign(estado, structuredClone(pecas[idx].estado));
           img.ext = img.int = null;
           for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
