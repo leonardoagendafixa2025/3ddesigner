@@ -1103,6 +1103,10 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
         <span>Importar faca</span>
       </button>
+      <button id="novo" title="Iniciar um novo projeto em branco">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" x2="12" y1="18" y2="12"/><line x1="9" x2="15" y1="15" y2="15"/></svg>
+        <span>Novo</span>
+      </button>
       <button id="abrir">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
         <span>Abrir projeto</span>
@@ -4398,6 +4402,27 @@ $('#exportar').onclick = () => {
 };
 const fetchless = async u => { const s = atob(u.split(',')[1]); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: 'image/png' }); };
 $('#template').onclick = () => baixar(`${slug()}-gabarito.svg`, dielineSVG(true), 'image/svg+xml');
+$('#novo')?.addEventListener('click', () => {
+  if (!confirm('Iniciar um novo projeto em branco? Alterações não salvas serão perdidas.')) return;
+  pecas = []; pecaAtiva = 0; verTodas3D = true; explodeVal = 0;
+  selecionado = -1; painelSel = null; inicio = medida = null;
+  img.ext = img.int = null;
+  estado.modelo = 'importada';
+  estado.p = { ...MODELOS.importada.padrao };
+  estado.faces = { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') };
+  estado.desenhos = [];
+  estado.exemplo = true;
+  estado.importada = {
+    nome: 'ECMA A2420 — A2420 Ecma',
+    segs: [], baseSegs: [],
+    baseP: { ...MODELOS.importada.padrao },
+    folga: 1.5, base: null, eixo: 'z', ajustes: {}
+  };
+  $('#nome').value = 'Novo Projeto';
+  viewer?.setExplode(0);
+  montarMontagem(); montarModelos(); montarCampos(); montarFaces(); reconstruir(true); setFold(100);
+  avisar('Novo projeto iniciado.');
+});
 $('#salvar').onclick = () => {
   if (pecas.length > 1) salvarPecaAtual();
   const pecasSave = pecas.length > 1 ? pecas.map(p => ({ nome: p.nome, estado: p.estado, pos: p.pos, rot: p.rot, visible: p.visible })) : null;
