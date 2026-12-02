@@ -867,24 +867,7 @@ const fetchless = async u => { const s = atob(u.split(',')[1]); return new Blob(
 $('#template').onclick = () => baixar(`${slug()}-gabarito.svg`, dielineSVG(true), 'image/svg+xml');
 $('#novo')?.addEventListener('click', () => {
   if (!confirm('Iniciar um novo projeto em branco? Alterações não salvas serão perdidas.')) return;
-  pecas = []; pecaAtiva = 0; verTodas3D = true; explodeVal = 0;
-  selecionado = -1; painelSel = null; inicio = medida = null;
-  img.ext = img.int = null;
-  estado.modelo = 'importada';
-  estado.p = { ...MODELOS.importada.padrao };
-  estado.faces = { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') };
-  estado.desenhos = [];
-  estado.exemplo = true;
-  estado.importada = {
-    nome: 'ECMA A2420 — A2420 Ecma',
-    segs: [], baseSegs: [],
-    baseP: { ...MODELOS.importada.padrao },
-    folga: 1.5, base: null, eixo: 'z', ajustes: {}
-  };
-  $('#nome').value = 'Novo Projeto';
-  viewer?.setExplode(0);
-  montarMontagem(); montarModelos(); montarCampos(); montarFaces(); reconstruir(true); setFold(100);
-  avisar('Novo projeto iniciado.');
+  location.reload();
 });
 $('#salvar').onclick = () => {
   if (pecas.length > 1) salvarPecaAtual();
