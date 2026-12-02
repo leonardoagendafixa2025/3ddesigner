@@ -235,6 +235,12 @@ function reconstruir(enquadrar) {
   let eixo = m.eixo;
   if (estado.modelo === 'importada') {
     const imp = estado.importada;
+    if (!imp?.segs?.length && !imp?.baseSegs?.length) {
+      geo = { cortes: [], vincos: [], picotes: [], bbox: { x: 0, y: 0, w: 100, h: 100 }, area: 0 };
+      paineis = []; furos = [];
+      viewer?.setModel({ panels: [], box: [0, 0, 1, 1], thickness: 0.5, axis: 'z' });
+      desenhar(); return;
+    }
     if (imp.baseSegs && imp.baseP) imp.segs = redimensionarFaca(imp.baseSegs, imp.baseP, estado.p);
     const r = reconhecer(imp.segs, imp.folga, imp.base, imp.ajustes);
     if (r.erro) return avisar(r.erro);
