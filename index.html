@@ -4310,7 +4310,13 @@ $('#template').onclick = () => baixar(`${slug()}-gabarito.svg`, dielineSVG(true)
 $('#salvar').onclick = () => {
   if (pecas.length > 1) salvarPecaAtual();
   const pecasSave = pecas.length > 1 ? pecas.map(p => ({ nome: p.nome, estado: p.estado, pos: p.pos, rot: p.rot, visible: p.visible })) : null;
-  baixar(`${slug()}.json`, JSON.stringify({ app: 'vinco', versao: 1, nome: $('#nome').value, ...estado, pecas: pecasSave, pecaAtiva }), 'application/json');
+  let arq = slug();
+  if (pecas.length > 1) {
+    const n = prompt('Nome do arquivo da montagem (.json):', `montagem-${pecas[0]?.nome || arq}`);
+    if (n === null) return;
+    arq = (n.trim() || arq).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || arq;
+  }
+  baixar(`${arq}.json`, JSON.stringify({ app: 'vinco', versao: 1, nome: $('#nome').value, ...estado, pecas: pecasSave, pecaAtiva }), 'application/json');
 };
 $('#abrir').onclick = () => $('#fProj').click();
 $('#fProj').onchange = e => {
@@ -4358,7 +4364,8 @@ $('#fProj').onchange = e => {
         img.ext = img.int = null;
         for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
       } else { pecas = []; pecaAtiva = 0; }
-      montarCampos(); montarFaces(); reconstruir(true); montarMontagem(); avisar('Projeto aberto.');
+      montarCampos(); montarFaces(); montarMontagem(); reconstruir(true);
+      avisar(pecas.length > 1 ? `Montagem aberta (${pecas.length} peças).` : 'Projeto aberto.');
     } catch { avisar('Este arquivo não é um projeto válido. Escolha um .json salvo pelo aplicativo.'); }
   };
   r.readAsText(arq); e.target.value = '';
