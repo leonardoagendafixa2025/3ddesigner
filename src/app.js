@@ -900,7 +900,21 @@ $('#fProj').onchange = e => {
       $('#nome').value = String(d.nome || 'Projeto'); montarModelos(); selecionado = -1; painelSel = null;
       if (Array.isArray(d.pecas) && d.pecas.length > 1) {
         pecas = d.pecas.map(p => ({ nome: p.nome || 'Peça', estado: p.estado, pos: p.pos || [0, 0, 0], rot: p.rot || [0, 0, 0], visible: p.visible !== false }));
-        pecaAtiva = Math.min(pecas.length - 1, Math.max(0, d.pecaAtiva || 0));
+        const alvoIdx = Math.min(pecas.length - 1, Math.max(0, d.pecaAtiva || 0));
+        // Reconstrói model3d e texturas de cada peça para que todas apareçam juntas no 3D
+        for (let idx = 0; idx < pecas.length; idx++) {
+          pecaAtiva = idx;
+          Object.assign(estado, structuredClone(pecas[idx].estado));
+          img.ext = img.int = null;
+          for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
+          reconstruir(false);
+          salvarPecaAtual();
+        }
+        pecaAtiva = alvoIdx;
+        Object.assign(estado, structuredClone(pecas[alvoIdx].estado));
+        $('#nome').value = pecas[alvoIdx].nome;
+        img.ext = img.int = null;
+        for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
       } else { pecas = []; pecaAtiva = 0; }
       montarCampos(); montarFaces(); reconstruir(true); montarMontagem(); avisar('Projeto aberto.');
     } catch { avisar('Este arquivo não é um projeto válido. Escolha um .json salvo pelo aplicativo.'); }
