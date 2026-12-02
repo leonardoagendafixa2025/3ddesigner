@@ -382,12 +382,12 @@ function estimarDimensoes(paineis, geo) {
   const xs = base.pts.map(p => p[0]), ys = base.pts.map(p => p[1]);
   const L = Math.max(10, Math.round(Math.max(...xs) - Math.min(...xs)));
   const D = Math.max(10, Math.round(Math.max(...ys) - Math.min(...ys)));
-  let W = Math.max(10, Math.round(L * .5));
+  let W = Math.max(10, Math.round(L * .5)), bestW = 0;
   for (const p of paineis) {
     if (p === base) continue;
     const px = p.pts.map(q => q[0]), py = p.pts.map(q => q[1]);
     const pw = Math.max(...px) - Math.min(...px), ph = Math.max(...py) - Math.min(...py);
-    if (Math.abs(ph - D) < 5 && pw > 8 && pw < L * .95) { W = Math.round(pw); break; }
+    if (Math.abs(ph - D) < 5 && pw > 8 && pw < L * .95 && pw > bestW) { bestW = pw; W = Math.round(pw); }
   }
   return { L, W, D };
 }
