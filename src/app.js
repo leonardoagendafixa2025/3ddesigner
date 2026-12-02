@@ -244,6 +244,7 @@ function reconstruir(enquadrar) {
   montarPainel();
   const b = caixaArte();
   viewer?.setModel({ panels: paineis, box: [b.x, b.y, b.w, b.h], thickness: estado.p.th, axis: eixo });
+  if (typeof syncMontagem3D === 'function') syncMontagem3D();
   viewer?.setHighlight(painelSel);
   const tearBtn = $('#tearBtn');
   if (tearBtn) {
@@ -852,7 +853,140 @@ try {
 } catch { applyTheme('light'); }
 themeBtn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
+/* ---------- Montagem 3D (Multi-peças: Caixa / Berço / Luva) ---------- */
+let pecas = [], pecaAtiva = 0, verTodas3D = true, explodeVal = 0;
+function clonarCanvas(src) {
+  const c = document.createElement('canvas');
+  c.width = src.width || 1; c.height = src.height || 1;
+  c.getContext('2d').drawImage(src, 0, 0);
+  return c;
+}
+function salvarPecaAtual() {
+  if (!pecas[pecaAtiva]) return;
+  const b = caixaArte(), m = MODELOS[estado.modelo];
+  const eixo = estado.modelo === 'importada' ? estado.importada.eixo : m.eixo;
+  Object.assign(pecas[pecaAtiva], {
+    nome: $('#nome').value || `Peça ${pecaAtiva + 1}`,
+    estado: structuredClone(estado),
+    model3d: { panels: structuredClone(paineis), box: [b.x, b.y, b.w, b.h], thickness: estado.p.th, axis: eixo },
+    extCanvas: clonarCanvas(tex.ext),
+    intCanvas: clonarCanvas(tex.int)
+  });
+}
+function syncMontagem3D() {
+  if (!viewer) return;
+  if (pecas.length <= 1) {
+    viewer.setExtras([]);
+    viewer.setTransform([0, 0, 0], [0, 0, 0]);
+    return;
+  }
+  salvarPecaAtual();
+  const ativa = pecas[pecaAtiva];
+  if (!verTodas3D) {
+    viewer.setExtras([]);
+    viewer.setTransform([0, 0, 0], [0, 0, 0]);
+  } else {
+    viewer.setTransform(ativa.pos, ativa.rot);
+    const extrasList = pecas
+      .filter((_, i) => i !== pecaAtiva)
+      .map(p => ({ model: p.model3d, ext: p.extCanvas, int: p.intCanvas, pos: p.pos, rot: p.rot, visible: p.visible }));
+    viewer.setExtras(extrasList);
+  }
+}
+async function selecionarPeca(idx) {
+  if (idx === pecaAtiva || !pecas[idx]) return;
+  salvarPecaAtual();
+  pecaAtiva = idx;
+  const alvo = pecas[idx];
+  Object.assign(estado, structuredClone(alvo.estado));
+  $('#nome').value = alvo.nome;
+  img.ext = img.int = null;
+  for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
+  montarModelos(); montarCampos(); montarFaces(); reconstruir(true); montarMontagem();
+}
+function adicionarPeca() {
+  if (!pecas.length) {
+    pecas.push({ nome: $('#nome').value || 'Peça 1', estado: structuredClone(estado), pos: [0, 0, 0], rot: [0, 0, 0], visible: true });
+    salvarPecaAtual();
+  } else salvarPecaAtual();
+  const nova = {
+    nome: `Peça ${pecas.length + 1}`,
+    estado: { modelo: 'maleta', p: { ...MODELOS.maleta.padrao }, faces: { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') }, desenhos: [], exemplo: false, importada: null },
+    pos: [0, 0, 0], rot: [0, 0, 0], visible: true
+  };
+  pecas.push(nova);
+  pecaAtiva = pecas.length - 1;
+  Object.assign(estado, structuredClone(nova.estado));
+  $('#nome').value = nova.nome;
+  img.ext = img.int = null;
+  montarModelos(); montarCampos(); montarFaces(); reconstruir(true); montarMontagem();
+  avisar(`Peça ${pecas.length} adicionada! Escolha na Biblioteca ECMA ou importe a faca dela.`);
+}
+function montarMontagem() {
+  const box = $('#montagemBox');
+  if (!box) return;
+  if (pecas.length <= 1) {
+    box.innerHTML = `<button id="btnAddPeca" class="wide">+ Adicionar peça (Berço / Luva)</button>`;
+    return;
+  }
+  const ativa = pecas[pecaAtiva];
+  const inp = (grp, i, rot) => `<label>${rot}<input type="number" step="${grp === 'pos' ? '0.5' : '1'}" data-mtg="${grp}.${i}" value="${ativa[grp][i]}"></label>`;
+  box.innerHTML = `
+    <div class="mtg-list">${pecas.map((p, i) => `
+      <div class="mtg-item${i === pecaAtiva ? ' ativo' : ''}" data-mtg-sel="${i}">
+        <span>${i + 1}. ${esc(p.nome)}</span>
+        <button type="button" data-mtg-vis="${i}" title="Mostrar/ocultar no 3D">${p.visible ? '👁️' : '🙈'}</button>
+        <button type="button" data-mtg-del="${i}" title="Remover peça">✕</button>
+      </div>`).join('')}
+    </div>
+    <div class="mtg-row">
+      <button type="button" id="btnAddPeca">+ Peça</button>
+      <button type="button" id="btnMtgModo">${verTodas3D ? 'Juntas' : 'Só selecionada'}</button>
+    </div>
+    <label>Explodir<input type="range" id="mtgExplode" min="0" max="100" value="${explodeVal}"><output>${explodeVal}%</output></label>
+    <div class="mtg-grid">${inp('pos', 0, 'X (mm)')}${inp('pos', 1, 'Y (mm)')}${inp('pos', 2, 'Z (mm)')}</div>
+    <div class="mtg-grid">${inp('rot', 0, 'Girar X°')}${inp('rot', 1, 'Girar Y°')}${inp('rot', 2, 'Girar Z°')}</div>`;
+}
+$('#montagemBox')?.addEventListener('click', e => {
+  if (e.target.id === 'btnAddPeca') return adicionarPeca();
+  if (e.target.id === 'btnMtgModo') { verTodas3D = !verTodas3D; syncMontagem3D(); montarMontagem(); return; }
+  const vis = e.target.closest('[data-mtg-vis]');
+  if (vis) { e.stopPropagation(); const i = +vis.dataset.mtgVis; pecas[i].visible = !pecas[i].visible; syncMontagem3D(); montarMontagem(); return; }
+  const del = e.target.closest('[data-mtg-del]');
+  if (del) {
+    e.stopPropagation();
+    const i = +del.dataset.mtgDel;
+    pecas.splice(i, 1);
+    if (pecaAtiva >= pecas.length) pecaAtiva = Math.max(0, pecas.length - 1);
+    if (pecas.length === 1) {
+      Object.assign(estado, structuredClone(pecas[0].estado));
+      pecas = []; pecaAtiva = 0;
+      montarModelos(); montarCampos(); montarFaces(); reconstruir(true);
+    } else {
+      const a = pecas[pecaAtiva];
+      Object.assign(estado, structuredClone(a.estado));
+      montarModelos(); montarCampos(); montarFaces(); reconstruir(true);
+    }
+    montarMontagem(); return;
+  }
+  const sel = e.target.closest('[data-mtg-sel]');
+  if (sel) selecionarPeca(+sel.dataset.mtgSel);
+});
+$('#montagemBox')?.addEventListener('input', e => {
+  if (e.target.id === 'mtgExplode') {
+    explodeVal = +e.target.value;
+    e.target.nextElementSibling.textContent = explodeVal + '%';
+    viewer?.setExplode(explodeVal / 100);
+    return;
+  }
+  const k = e.target.dataset.mtg;
+  if (!k || !pecas[pecaAtiva]) return;
+  const [grp, idx] = k.split('.');
+  pecas[pecaAtiva][grp][+idx] = +e.target.value || 0;
+  syncMontagem3D();
+});
+
 new ResizeObserver(() => { if (!svg.dataset.ok && svg.clientWidth) { svg.dataset.ok = 1; enquadrarVista(); } else desenhar(); }).observe(svg);
-montarCampos(); montarFaces(); reconstruir(false); setFold(100);
+montarMontagem(); montarCampos(); montarFaces(); reconstruir(false); setFold(100);
 requestAnimationFrame(enquadrarVista);
 })();
