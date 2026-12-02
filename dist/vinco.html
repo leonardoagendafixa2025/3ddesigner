@@ -1575,7 +1575,7 @@ function Viewer3D(canvas) {
     return f;
   };
 
-  let panels = [], byId = {}, box = [0, 0, 1, 1], thick = .5, axis = 'z', fold = 1, tear = 0, hl = null, wire = false, pending = 0;
+  let panels = [], byId = {}, box = [0, 0, 1, 1], thick = .5, axis = 'z', fold = 1, tear = 0, hl = null, wire = false, pending = 0, spin = false, spinRaf = 0;
   let mainPos = [0, 0, 0], mainRot = [0, 0, 0], extras = [], explode = 0;
   const cam = { rot: mul(R([1, 0, 0], 0.38), R([0, 1, 0], -0.6)), dist: 2.7, panX: 0, panY: 0 };
   const tex = [gl.createTexture(), gl.createTexture()];
@@ -1891,6 +1891,7 @@ function Viewer3D(canvas) {
   canvas.style.touchAction = 'none';
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if (spin) { spin = false; cancelAnimationFrame(spinRaf); canvas.dispatchEvent(new CustomEvent('spinstop')); }
     canvas.setPointerCapture(e.pointerId);
     const isPan = e.button === 2 || e.button === 1;
     ptr.set(e.pointerId, [e.clientX, e.clientY, isPan]);
@@ -1936,6 +1937,13 @@ function Viewer3D(canvas) {
     setTear(v) { tear = v; draw(); },
     setHighlight(id) { if (hl !== id) { hl = id; draw(); } },
     setWireframe(w) { wire = !!w; draw(); },
+    setSpin(on) {
+      spin = !!on; cancelAnimationFrame(spinRaf);
+      if (spin) {
+        const loop = () => { if (!spin) return; cam.rot = ortho(mul(R([0, 1, 0], .008), cam.rot)); draw(); spinRaf = requestAnimationFrame(loop); };
+        spinRaf = requestAnimationFrame(loop);
+      }
+    },
     setView(yaw, pitch) { cam.rot = mul(R([1, 0, 0], pitch), R([0, 1, 0], yaw)); cam.dist = 2.7; cam.panX = 0; cam.panY = 0; draw(); },
     snapshot() { render(); return canvas.toDataURL('image/png'); }
   };
@@ -4336,9 +4344,11 @@ canvas{width:100%;height:100%;display:block;cursor:grab}header{position:fixed;to
 footer{position:fixed;left:16px;right:16px;bottom:16px;max-width:580px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:rgba(255,255,255,.8);backdrop-filter:blur(20px) saturate(175%);-webkit-backdrop-filter:blur(20px) saturate(175%);border:1px solid rgba(148,163,184,.28);border-radius:999px;padding:10px 18px;box-shadow:0 10px 28px -4px rgba(15,23,42,.1)}footer label{font-size:12.5px;font-weight:600;color:#64748b}
 input{flex:1;min-width:90px;accent-color:#e11d48;cursor:pointer}.btn-an{background:#0f172a;color:#fff;border:none;border-radius:999px;padding:5px 12px;font:600 12px inherit;cursor:pointer}
 .pecas-bar{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:rgba(255,255,255,.78);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border:1px solid rgba(148,163,184,.28);border-radius:999px;box-shadow:0 8px 24px -4px rgba(15,23,42,.08);max-width:92vw}
-.pecas-bar button{background:transparent;color:#64748b;border:none;border-radius:999px;padding:5px 12px;font:600 12px inherit;cursor:pointer;transition:.15s}.pecas-bar button[aria-pressed="true"]{background:#0f172a;color:#fff}</style></head><body>
+.pecas-bar button{background:transparent;color:#64748b;border:none;border-radius:999px;padding:5px 12px;font:600 12px inherit;cursor:pointer;transition:.15s}.pecas-bar button[aria-pressed="true"]{background:#0f172a;color:#fff}
+.dims-box{position:fixed;top:76px;left:16px;background:rgba(255,255,255,.86);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border:1px solid rgba(148,163,184,.28);border-radius:14px;padding:10px 14px;box-shadow:0 8px 24px -4px rgba(15,23,42,.1);font-size:12px;color:#0f172a;line-height:1.5}.dims-box b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#e11d48;margin-bottom:2px}</style></head><body>
 <header><div><h1>${titulo}</h1><p>${esc(m.nome)}, ${medidas}</p></div>
-<div class="views"><button data-c="-0.6,0.38" aria-pressed="true">Perspectiva</button><button data-c="0,0" aria-pressed="false">Frente</button><button data-c="3.14159,0" aria-pressed="false">Verso</button><button data-c="0,1.5" aria-pressed="false">Topo</button><button data-c="0,-1.5" aria-pressed="false">Fundo</button><button id="w" aria-pressed="false">Aramado</button></div></header>
+<div class="views"><button data-c="-0.6,0.38" aria-pressed="true">Perspectiva</button><button data-c="0,0" aria-pressed="false">Frente</button><button data-c="3.14159,0" aria-pressed="false">Verso</button><button data-c="0,1.5" aria-pressed="false">Topo</button><button data-c="0,-1.5" aria-pressed="false">Fundo</button><button id="w" aria-pressed="false">Aramado</button><button id="spin" aria-pressed="false">⟳ Girar</button><button id="dimBtn" aria-pressed="false">📏 Medidas</button></div></header>
+<div id="dimsBox" class="dims-box" hidden><b>Dimensões do Projeto</b>${fmt(estado.p.L)} × ${fmt(estado.p.W)} × ${fmt(estado.p.D)} mm<br><span style="color:#64748b">(${(estado.p.L/10).toFixed(1)} × ${(estado.p.W/10).toFixed(1)} × ${(estado.p.D/10).toFixed(1)} cm) · ${medidas}</span></div>
 <canvas id="c" aria-label="Embalagem em 3D. Arraste para girar, role para aproximar."></canvas>
 ${extrasData.length ? `<div class="pecas-bar" id="pbar"><button data-p="all" aria-pressed="true">Todas juntas</button><button data-p="main" aria-pressed="false">${mainNome}</button>${extrasData.map((ex, i) => `<button data-p="${i}" aria-pressed="false">${esc(ex.nome)}</button>`).join('')}</div>` : ''}
 <footer><label for="f">Abrir</label><input id="f" type="range" min="0" max="100" value="100"><label for="f">Fechar</label>${extrasData.length ? `<label for="ex">Juntas</label><input id="ex" type="range" min="0" max="100" value="0"><label for="ex">Soltas</label><button class="btn-an" id="an">Animar</button>` : ''}</footer>
@@ -4386,7 +4396,10 @@ if (D.extras && D.extras.length) {
 }
 document.getElementById('f').oninput = e => v.setFold(e.target.value / 100);
 document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-pressed', x === b)); v.setView(...b.dataset.c.split(',').map(Number)); });
-document.getElementById('w').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); v.setWireframe(on); }; }
+document.getElementById('w').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); v.setWireframe(on); };
+document.getElementById('spin').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); v.setSpin(on); };
+document.getElementById('c').addEventListener('spinstop', () => document.getElementById('spin').setAttribute('aria-pressed', 'false'));
+document.getElementById('dimBtn').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); document.getElementById('dimsBox').hidden = !on; }; }
 else document.querySelector('header').insertAdjacentHTML('beforeend', '<p>Este navegador não abriu o WebGL.</p>');
 ${fim}</body></html>`;
 }

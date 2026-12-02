@@ -128,7 +128,7 @@ function Viewer3D(canvas) {
     return f;
   };
 
-  let panels = [], byId = {}, box = [0, 0, 1, 1], thick = .5, axis = 'z', fold = 1, tear = 0, hl = null, wire = false, pending = 0;
+  let panels = [], byId = {}, box = [0, 0, 1, 1], thick = .5, axis = 'z', fold = 1, tear = 0, hl = null, wire = false, pending = 0, spin = false, spinRaf = 0;
   let mainPos = [0, 0, 0], mainRot = [0, 0, 0], extras = [], explode = 0;
   const cam = { rot: mul(R([1, 0, 0], 0.38), R([0, 1, 0], -0.6)), dist: 2.7, panX: 0, panY: 0 };
   const tex = [gl.createTexture(), gl.createTexture()];
@@ -444,6 +444,7 @@ function Viewer3D(canvas) {
   canvas.style.touchAction = 'none';
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if (spin) { spin = false; cancelAnimationFrame(spinRaf); canvas.dispatchEvent(new CustomEvent('spinstop')); }
     canvas.setPointerCapture(e.pointerId);
     const isPan = e.button === 2 || e.button === 1;
     ptr.set(e.pointerId, [e.clientX, e.clientY, isPan]);
@@ -489,6 +490,13 @@ function Viewer3D(canvas) {
     setTear(v) { tear = v; draw(); },
     setHighlight(id) { if (hl !== id) { hl = id; draw(); } },
     setWireframe(w) { wire = !!w; draw(); },
+    setSpin(on) {
+      spin = !!on; cancelAnimationFrame(spinRaf);
+      if (spin) {
+        const loop = () => { if (!spin) return; cam.rot = ortho(mul(R([0, 1, 0], .008), cam.rot)); draw(); spinRaf = requestAnimationFrame(loop); };
+        spinRaf = requestAnimationFrame(loop);
+      }
+    },
     setView(yaw, pitch) { cam.rot = mul(R([1, 0, 0], pitch), R([0, 1, 0], yaw)); cam.dist = 2.7; cam.panX = 0; cam.panY = 0; draw(); },
     snapshot() { render(); return canvas.toDataURL('image/png'); }
   };
