@@ -1028,6 +1028,7 @@ function montarMontagem() {
     <div class="mtg-row">
       <button type="button" id="btnAddPeca">+ Peça</button>
       <button type="button" id="btnMtgModo">${verTodas3D ? 'Juntas' : 'Só selecionada'}</button>
+      <button type="button" id="btnSalvarMtg" title="Salvar montagem completa (.json)">💾 Salvar</button>
     </div>
     <label>Explodir<input type="range" id="mtgExplode" min="0" max="100" value="${explodeVal}"><output>${explodeVal}%</output></label>
     <div class="mtg-grid">${inp('pos', 0, 'X (mm)')}${inp('pos', 1, 'Y (mm)')}${inp('pos', 2, 'Z (mm)')}</div>
@@ -1035,6 +1036,7 @@ function montarMontagem() {
 }
 $('#montagemBox')?.addEventListener('click', e => {
   if (e.target.id === 'btnAddPeca') return adicionarPeca();
+  if (e.target.id === 'btnSalvarMtg') return $('#salvar').click();
   if (e.target.id === 'btnMtgModo') { verTodas3D = !verTodas3D; syncMontagem3D(); montarMontagem(); return; }
   const vis = e.target.closest('[data-mtg-vis]');
   if (vis) { e.stopPropagation(); const i = +vis.dataset.mtgVis; pecas[i].visible = !pecas[i].visible; syncMontagem3D(); montarMontagem(); return; }
