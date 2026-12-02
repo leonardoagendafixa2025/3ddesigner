@@ -760,10 +760,26 @@ function dielineDXF() {
 function projetoHTML() {
   const a = caixaArte(), m = MODELOS[estado.modelo];
   const temJanela = furos.length > 0 || estado.desenhos.some(d => d.camada === 'cut' && d.tipo !== 'line');
-  const url = f => tex[f].toDataURL(temJanela ? 'image/png' : 'image/jpeg', .92);
-  const dados = JSON.stringify({ model: { panels: paineis, box: [a.x, a.y, a.w, a.h], thickness: estado.p.th, axis: estado.modelo === 'importada' ? estado.importada.eixo : m.eixo }, ext: url('ext'), int: url('int') }).replace(/</g, '\\u003c');
+  const url = (c, jan) => c.toDataURL(jan ? 'image/png' : 'image/jpeg', .92);
+  let extrasData = [], mainPos = [0, 0, 0], mainRot = [0, 0, 0];
+  if (pecas.length > 1) {
+    salvarPecaAtual();
+    const ativa = pecas[pecaAtiva];
+    mainPos = ativa.pos; mainRot = ativa.rot;
+    extrasData = pecas.filter((_, i) => i !== pecaAtiva).map(p => ({
+      model: p.model3d,
+      ext: url(p.extCanvas, true),
+      int: url(p.intCanvas, true),
+      pos: p.pos, rot: p.rot, visible: p.visible
+    }));
+  }
+  const dados = JSON.stringify({
+    model: { panels: paineis, box: [a.x, a.y, a.w, a.h], thickness: estado.p.th, axis: estado.modelo === 'importada' ? estado.importada.eixo : m.eixo },
+    ext: url(tex.ext, temJanela), int: url(tex.int, temJanela),
+    mainPos, mainRot, extras: extrasData
+  }).replace(/</g, '\\u003c');
   const titulo = esc($('#nome').value);
-  const medidas = estado.modelo === 'importada' ? `planificado ${fmt(geo.bbox.w)} × ${fmt(geo.bbox.h)} mm` : `${fmt(estado.p.L)} × ${fmt(estado.p.W)} × ${fmt(estado.p.D)} mm`;
+  const medidas = pecas.length > 1 ? `${pecas.length} peças montadas` : (estado.modelo === 'importada' ? `planificado ${fmt(geo.bbox.w)} × ${fmt(geo.bbox.h)} mm` : `${fmt(estado.p.L)} × ${fmt(estado.p.W)} × ${fmt(estado.p.D)} mm`);
   const fim = '<' + '/script>';
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -771,17 +787,36 @@ function projetoHTML() {
 <style>html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,-apple-system,sans-serif;color:#0f172a;background:radial-gradient(620px 380px at 12% 0%,rgba(255,107,53,.13),transparent 70%),radial-gradient(620px 420px at 90% 10%,rgba(225,29,72,.10),transparent 70%),#eef2f7}
 canvas{width:100%;height:100%;display:block;cursor:grab}header{position:fixed;top:16px;left:16px;right:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}header>div:first-child{background:rgba(255,255,255,.78);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border:1px solid rgba(148,163,184,.28);border-radius:18px;padding:10px 16px;box-shadow:0 8px 24px -4px rgba(15,23,42,.08);pointer-events:auto}h1{font-size:17px;margin:0;letter-spacing:-.01em}p{margin:2px 0 0;font-size:12.5px;color:#64748b}
 .views{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:rgba(255,255,255,.78);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border:1px solid rgba(148,163,184,.28);border-radius:999px;box-shadow:0 8px 24px -4px rgba(15,23,42,.08);pointer-events:auto}.views button{background:transparent;color:#64748b;border:none;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:.18s ease}.views button:hover{color:#0f172a;background:rgba(15,23,42,.05)}.views button[aria-pressed="true"]{background:#0f172a;color:#fff;box-shadow:0 4px 12px -2px rgba(15,23,42,.28)}
-footer{position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin:auto;display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.8);backdrop-filter:blur(20px) saturate(175%);-webkit-backdrop-filter:blur(20px) saturate(175%);border:1px solid rgba(148,163,184,.28);border-radius:999px;padding:10px 18px;box-shadow:0 10px 28px -4px rgba(15,23,42,.1)}footer label{font-size:12.5px;font-weight:600;color:#64748b}
-input{flex:1;accent-color:#e11d48;cursor:pointer}</style></head><body>
+footer{position:fixed;left:16px;right:16px;bottom:16px;max-width:580px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:rgba(255,255,255,.8);backdrop-filter:blur(20px) saturate(175%);-webkit-backdrop-filter:blur(20px) saturate(175%);border:1px solid rgba(148,163,184,.28);border-radius:999px;padding:10px 18px;box-shadow:0 10px 28px -4px rgba(15,23,42,.1)}footer label{font-size:12.5px;font-weight:600;color:#64748b}
+input{flex:1;min-width:90px;accent-color:#e11d48;cursor:pointer}.btn-an{background:#0f172a;color:#fff;border:none;border-radius:999px;padding:5px 12px;font:600 12px inherit;cursor:pointer}</style></head><body>
 <header><div><h1>${titulo}</h1><p>${esc(m.nome)}, ${medidas}</p></div>
 <div class="views"><button data-c="-0.6,0.38" aria-pressed="true">Perspectiva</button><button data-c="0,0" aria-pressed="false">Frente</button><button data-c="3.14159,0" aria-pressed="false">Verso</button><button data-c="0,1.5" aria-pressed="false">Topo</button><button data-c="0,-1.5" aria-pressed="false">Fundo</button><button id="w" aria-pressed="false">Aramado</button></div></header>
 <canvas id="c" aria-label="Embalagem em 3D. Arraste para girar, role para aproximar."></canvas>
-<footer><label for="f">Abrir</label><input id="f" type="range" min="0" max="100" value="100"><label for="f">Fechar</label></footer>
+<footer><label for="f">Abrir</label><input id="f" type="range" min="0" max="100" value="100"><label for="f">Fechar</label>${extrasData.length ? `<label for="ex">Juntas</label><input id="ex" type="range" min="0" max="100" value="0"><label for="ex">Soltas</label><button class="btn-an" id="an">Animar</button>` : ''}</footer>
 <script>
 ${Viewer3D.toString()}
 const D = ${dados};
 const v = Viewer3D(document.getElementById('c'));
-if (v) { v.setModel(D.model); [D.ext, D.int].forEach((s, i) => { const im = new Image(); im.onload = () => v.setTexture(i, im); im.src = s; });
+if (v) { v.setModel(D.model); if (D.mainPos) v.setTransform(D.mainPos, D.mainRot); [D.ext, D.int].forEach((s, i) => { const im = new Image(); im.onload = () => v.setTexture(i, im); im.src = s; });
+if (D.extras && D.extras.length) {
+  Promise.all(D.extras.map(ex => new Promise(ok => {
+    const e0 = new Image(), e1 = new Image(); let n = 0;
+    const done = () => { if (++n === 2) ok({ model: ex.model, ext: e0, int: e1, pos: ex.pos, rot: ex.rot, visible: ex.visible }); };
+    e0.onload = e0.onerror = done; e1.onload = e1.onerror = done;
+    e0.src = ex.ext; e1.src = ex.int;
+  }))).then(list => v.setExtras(list));
+  const exEl = document.getElementById('ex'), anEl = document.getElementById('an');
+  exEl.oninput = e => v.setExplode(e.target.value / 100);
+  let raf = 0;
+  anEl.onclick = () => {
+    cancelAnimationFrame(raf);
+    const de = +exEl.value >= 50 ? 100 : 0, ate = de ? 0 : 100, t0 = performance.now();
+    const step = t => { const k = Math.min(1, (t - t0) / 1400), e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+      const val = Math.round(de + (ate - de) * e); exEl.value = val; v.setExplode(val / 100);
+      if (k < 1) raf = requestAnimationFrame(step);
+    }; raf = requestAnimationFrame(step);
+  };
+}
 document.getElementById('f').oninput = e => v.setFold(e.target.value / 100);
 document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-pressed', x === b)); v.setView(...b.dataset.c.split(',').map(Number)); });
 document.getElementById('w').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); v.setWireframe(on); }; }
@@ -801,7 +836,11 @@ $('#exportar').onclick = () => {
 };
 const fetchless = async u => { const s = atob(u.split(',')[1]); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: 'image/png' }); };
 $('#template').onclick = () => baixar(`${slug()}-gabarito.svg`, dielineSVG(true), 'image/svg+xml');
-$('#salvar').onclick = () => baixar(`${slug()}.json`, JSON.stringify({ app: 'vinco', versao: 1, nome: $('#nome').value, ...estado }), 'application/json');
+$('#salvar').onclick = () => {
+  if (pecas.length > 1) salvarPecaAtual();
+  const pecasSave = pecas.length > 1 ? pecas.map(p => ({ nome: p.nome, estado: p.estado, pos: p.pos, rot: p.rot, visible: p.visible })) : null;
+  baixar(`${slug()}.json`, JSON.stringify({ app: 'vinco', versao: 1, nome: $('#nome').value, ...estado, pecas: pecasSave, pecaAtiva }), 'application/json');
+};
 $('#abrir').onclick = () => $('#fProj').click();
 $('#fProj').onchange = e => {
   const arq = e.target.files[0]; if (!arq) return;
@@ -830,7 +869,11 @@ $('#fProj').onchange = e => {
       const desenhos = (d.desenhos || []).filter(x => ['line', 'curve', 'rect', 'circle'].includes(x.tipo) && ['cut', 'crease', 'perf', 'note'].includes(x.camada) && ponto(x.a) && ponto(x.b) && (!x.c || ponto(x.c)));
       Object.assign(estado, { modelo: d.modelo, p, faces, desenhos, importada, exemplo: !!d.exemplo });
       $('#nome').value = String(d.nome || 'Projeto'); montarModelos(); selecionado = -1; painelSel = null;
-      montarCampos(); montarFaces(); reconstruir(true); avisar('Projeto aberto.');
+      if (Array.isArray(d.pecas) && d.pecas.length > 1) {
+        pecas = d.pecas.map(p => ({ nome: p.nome || 'Peça', estado: p.estado, pos: p.pos || [0, 0, 0], rot: p.rot || [0, 0, 0], visible: p.visible !== false }));
+        pecaAtiva = Math.min(pecas.length - 1, Math.max(0, d.pecaAtiva || 0));
+      } else { pecas = []; pecaAtiva = 0; }
+      montarCampos(); montarFaces(); reconstruir(true); montarMontagem(); avisar('Projeto aberto.');
     } catch { avisar('Este arquivo não é um projeto válido. Escolha um .json salvo pelo aplicativo.'); }
   };
   r.readAsText(arq); e.target.value = '';
