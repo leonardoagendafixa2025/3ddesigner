@@ -13,8 +13,8 @@ const estado = {
   faces: { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') },
   desenhos: [], exemplo: false,
   importada: {
-    nome: 'ECMA A2420 — A2420 Ecma',
-    segs: SEGS_INICIAL, baseSegs: SEGS_INICIAL,
+    nome: '',
+    segs: [], baseSegs: [],
     baseP: { L: 100, W: 50, D: 156 }, folga: 1.5, base: null, eixo: 'z', ajustes: {}
   }
 };
