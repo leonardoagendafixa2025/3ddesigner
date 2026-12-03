@@ -21,7 +21,7 @@ const estado = {
 const img = { ext: null, int: null };
 let paineis = [], geo, tool = 'sel', face = 'ext', view = { x: 0, y: 0, s: 3 };
 let painelSel = null, furos = [];
-let selecionado = -1, segsSel = [], inicio = null, inicioC = null, cursor = [0, 0], medida = null, hover = null, snapOn = true;
+let selecionado = -1, segsSel = [], hoverSeg = -1, pintarSeg = false, inicio = null, inicioC = null, cursor = [0, 0], medida = null, hover = null, snapOn = true;
 const tex = { ext: document.createElement('canvas'), int: document.createElement('canvas') };
 const svg = $('#cad');
 const viewer = Viewer3D($('#gl'));
@@ -365,8 +365,12 @@ function desenhar() {
   if (segsSel.length && estado.importada?.segs?.length) {
     o.push(segsSel.map(idx => {
       const s = estado.importada.segs[idx];
-      return s ? linha(s.a, s.b, 'stroke="var(--accent)" stroke-width="4.5" stroke-linecap="round" opacity=".65"') : '';
+      return s ? linha(s.a, s.b, 'stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity=".72"') : '';
     }).join(''));
+  }
+  if (tool === 'editseg' && hoverSeg >= 0 && estado.importada?.segs?.[hoverSeg]) {
+    const hs = estado.importada.segs[hoverSeg];
+    o.push(linha(hs.a, hs.b, 'stroke="#f59e0b" stroke-width="5.5" stroke-linecap="round" opacity=".85"'));
   }
   if (on('#lyDim')) {
     const esq = face === 'int' ? b.x + b.w : b.x, dir = face === 'int' ? b.x : b.x + b.w;
@@ -408,7 +412,7 @@ function desenhar() {
   }
   const m = tool === 'measure' && inicio ? { a: inicio, b: cursor } : medida;
   if (m) o.push(linha(m.a, m.b, 'stroke="var(--accent)" stroke-width="1.5"') + cota(m.a, m.b, 16, `${fmt(Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]))} mm`));
-  if (tool !== 'sel') { const [x, y] = paraTela(cursor); o.push(`<rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`); }
+  if (tool !== 'sel' && tool !== 'editseg') { const [x, y] = paraTela(cursor); o.push(`<rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`); }
   svg.innerHTML = o.join('');
 }
 
@@ -466,7 +470,7 @@ function montarSelBar() {
     });
     if (tog) tog.hidden = true;
     if (dup) dup.hidden = true;
-    props.innerHTML = `<span style="font-size:11.5px;font-weight:600;color:var(--mute);padding:0 4px">${segsSel.length} linha(s) da faca</span><button type="button" id="selChain">Selecionar ligados</button>`;
+    props.innerHTML = `<span style="font-size:11.5px;font-weight:600;color:var(--mute);padding:0 4px">${segsSel.length} linha(s)</span><button type="button" id="selChain">Ligados</button><button type="button" id="selClearSegs">Limpar</button>`;
     return;
   }
   if (!d) { if (bar) bar.hidden = true; return; }
@@ -514,6 +518,17 @@ function concluir(b) {
   avisar('Criado! Use a barra abaixo para trocar Corte / Vinco / Picote ou curvar/ajustar medidas.');
   (camada === 'cut' || camada === 'perf') ? atualizarArte() : desenhar();
 }
+const acharSegFaca = p => {
+  const list = estado.importada?.segs || [];
+  let md = 7 / view.s, hit = -1;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i], dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - s.a[0]) * dx + (p[1] - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const k = Math.hypot(p[0] - s.a[0] - t * dx, p[1] - s.a[1] - t * dy);
+    if (k < md) { md = k; hit = i; }
+  }
+  return hit;
+};
 const dedos = new Map(); let arrasto = null, pinca = 0;
 const local = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function zoom(f, [sx, sy]) {
@@ -529,6 +544,20 @@ svg.addEventListener('pointerdown', e => {
     arrasto = { handle: hd, de: l, moveu: false }; svg.classList.add('drag-pt'); return;
   }
   if (tool === 'sel' || e.button === 1) { arrasto = { de: l, vx: view.x, vy: view.y, moveu: false, id: e.target.dataset?.id || null }; return; }
+  if (tool === 'editseg') {
+    pintarSeg = true; selecionado = -1;
+    const hit = acharSegFaca(paraMm(...l));
+    if (hit >= 0) {
+      if (e.shiftKey) {
+        for (const k of selecionarCadeiaSegs(hit)) if (!segsSel.includes(k)) segsSel.push(k);
+      } else {
+        const pos = segsSel.indexOf(hit);
+        if (pos >= 0) segsSel.splice(pos, 1); else segsSel.push(hit);
+      }
+      montarSelBar(); desenhar();
+    }
+    return;
+  }
   const q = atrair(paraMm(...l), e.shiftKey); cursor = q;
   if (!inicio) { inicio = q; inicioC = null; medida = null; avisar('Clique no 2º ponto ou digite a medida e tecle Enter. Shift trava o ângulo.'); desenhar(); }
   else concluir(q);
@@ -556,12 +585,19 @@ svg.addEventListener('pointermove', e => {
     if (Math.hypot(dx, dy) > 3) arrasto.moveu = true;
     view.x = arrasto.vx - dx / view.s; view.y = arrasto.vy - dy / view.s; desenhar(); return;
   }
+  if (tool === 'editseg') {
+    const h = acharSegFaca(mm);
+    if (pintarSeg && h >= 0 && !segsSel.includes(h)) { segsSel.push(h); montarSelBar(); }
+    if (h !== hoverSeg || pintarSeg) { hoverSeg = h; desenhar(); }
+    return;
+  }
   const id = tool === 'sel' ? e.target.dataset?.id || null : null;
   if (id !== hover) { hover = id; viewer?.setHighlight(id || painelSel); if (id) avisar(paineis.find(p => p.id === id).nome); desenhar(); }
   else if (tool !== 'sel') desenhar();
 });
 const soltar = e => {
   dedos.delete(e.pointerId); pinca = 0; svg.classList.remove('drag-pt');
+  if (pintarSeg) { pintarSeg = false; return; }
   if (arrasto?.handle) {
     const d = estado.desenhos[selecionado];
     if (d && (d.camada === 'cut' || d.camada === 'perf')) atualizarArte();
@@ -636,9 +672,14 @@ $$('[data-sel-camada]').forEach(b => b.onclick = () => {
 });
 $('#selProps').addEventListener('click', e => {
   if (e.target.id === 'selChain' && segsSel.length) {
-    segsSel = selecionarCadeiaSegs(segsSel[0]);
+    const novos = new Set(segsSel);
+    for (const i of segsSel) for (const k of selecionarCadeiaSegs(i)) novos.add(k);
+    segsSel = [...novos];
     montarSelBar(); desenhar();
     avisar(`${segsSel.length} linha(s) conectadas selecionadas.`);
+  }
+  if (e.target.id === 'selClearSegs') {
+    segsSel = []; hoverSeg = -1; montarSelBar(); desenhar();
   }
 });
 $('#selProps').addEventListener('change', e => {
@@ -703,7 +744,7 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); desfazer(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const t = { v: 'sel', l: 'line', a: 'curve', r: 'rect', c: 'circle', m: 'measure' }[e.key.toLowerCase()];
+  const t = { v: 'sel', e: 'editseg', l: 'line', a: 'curve', r: 'rect', c: 'circle', m: 'measure' }[e.key.toLowerCase()];
   if (t) escolher(t);
   if (e.key === 'Delete' || e.key === 'Backspace') apagar();
 });
