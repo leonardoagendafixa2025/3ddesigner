@@ -265,7 +265,11 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
       const hdx = Math.abs(h[1][0] - h[0][0]), hdy = Math.abs(h[1][1] - h[0][1]);
       const diagonal = hdx > 1 && hdy > 1 && Math.abs(hdx - hdy) < Math.max(hdx, hdy) * 0.65;
       const ehParteParedePerf = !liga.perf && [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && es.some(x => x.perf));
-      if (liga.perf) {
+      const filhoPerf = [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && filhos.get(i).includes(viz) && es.some(x => x.perf));
+      if (liga.perf && liga.p != null && pai.get(liga.p)?.perf) {
+        // Painel do outro lado de um picote duplo (tira central) — fica fixo no lugar quando a tira destaca
+        ang = 0; quando = 4; tear = false;
+      } else if (liga.perf) {
         tear = true; ang = 0; quando = 4;
       } else if (ehParteParedePerf) {
         quando = 1; interno = false;
@@ -290,7 +294,10 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
     }
     const aj = ajustes[id] || {};
     quando = ETAPAS[aj.quando] ? aj.quando : quando; interno = aj.interno ?? interno;
-    return { id, nome: `Painel ${id.slice(1)}`, pts, parent: liga ? nome.get(liga.p) : null, hinge, ref, curve, tear, tearAngle: -105,
+    return { id, nome: `Painel ${id.slice(1)}`, pts, parent: liga ? nome.get(liga.p) : null, hinge, ref, curve, tear,
+      zipStrip: !!(liga?.perf && [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && filhos.get(i).includes(viz) && es.some(x => x.perf))),
+      zipAfter: !!(liga?.perf && pai.get(liga.p)?.perf),
+      tearAngle: -105,
       stage: liga ? ETAPAS[quando] : [0, 0], quando, interno, layer: interno ? 2 : 0, angle: Number.isFinite(aj.angle) ? aj.angle : ang };
   });
 

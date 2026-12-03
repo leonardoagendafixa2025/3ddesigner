@@ -325,6 +325,17 @@ function Viewer3D(canvas) {
       const mOf = id => {
         if (out[id]) return out[id];
         const p = mapId[id]; if (!p.parent) return out[id] = I();
+        const par = mapId[p.parent];
+        if (p.zipAfter && par?.parent) return out[id] = mOf(par.parent);
+        if (p.zipStrip && p.hinge) {
+          const [h0, h1] = [[p.hinge[0][0], -p.hinge[0][1]], [p.hinge[1][0], -p.hinge[1][1]]];
+          const p0 = h0[1] <= h1[1] ? h0 : h1, p1 = h0[1] <= h1[1] ? h1 : h0; // p0 = fundo, p1 = topo
+          const vx = p1[0] - p0[0], vy = p1[1] - p0[1], vl = Math.hypot(vx, vy) || 1;
+          const ax = [vy / vl, -vx / vl, 0];
+          const ang = tear * 115 * Math.min(1, fold * 1.25);
+          const locM = mul(T(p0[0], p0[1], 0), mul(R(ax, ang * Math.PI / 180), T(-p0[0], -p0[1], 0)));
+          return out[id] = mul(mOf(p.parent), locM);
+        }
         const k = kMap[id], ang = p.tear ? (tear * (p.tearAngle ?? -105) * Math.min(1, fold * 1.25)) : (k * p.angle);
         const locM = mul(T(p.h[0], p.h[1], 0), mul(R(p.u, ang * Math.PI / 180), T(-p.h[0], -p.h[1], 0)));
         return out[id] = mul(mOf(p.parent), locM);

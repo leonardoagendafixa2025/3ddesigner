@@ -1796,6 +1796,17 @@ function Viewer3D(canvas) {
       const mOf = id => {
         if (out[id]) return out[id];
         const p = mapId[id]; if (!p.parent) return out[id] = I();
+        const par = mapId[p.parent];
+        if (p.zipAfter && par?.parent) return out[id] = mOf(par.parent);
+        if (p.zipStrip && p.hinge) {
+          const [h0, h1] = [[p.hinge[0][0], -p.hinge[0][1]], [p.hinge[1][0], -p.hinge[1][1]]];
+          const p0 = h0[1] <= h1[1] ? h0 : h1, p1 = h0[1] <= h1[1] ? h1 : h0; // p0 = fundo, p1 = topo
+          const vx = p1[0] - p0[0], vy = p1[1] - p0[1], vl = Math.hypot(vx, vy) || 1;
+          const ax = [vy / vl, -vx / vl, 0];
+          const ang = tear * 115 * Math.min(1, fold * 1.25);
+          const locM = mul(T(p0[0], p0[1], 0), mul(R(ax, ang * Math.PI / 180), T(-p0[0], -p0[1], 0)));
+          return out[id] = mul(mOf(p.parent), locM);
+        }
         const k = kMap[id], ang = p.tear ? (tear * (p.tearAngle ?? -105) * Math.min(1, fold * 1.25)) : (k * p.angle);
         const locM = mul(T(p.h[0], p.h[1], 0), mul(R(p.u, ang * Math.PI / 180), T(-p.h[0], -p.h[1], 0)));
         return out[id] = mul(mOf(p.parent), locM);
@@ -2592,7 +2603,11 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
       const hdx = Math.abs(h[1][0] - h[0][0]), hdy = Math.abs(h[1][1] - h[0][1]);
       const diagonal = hdx > 1 && hdy > 1 && Math.abs(hdx - hdy) < Math.max(hdx, hdy) * 0.65;
       const ehParteParedePerf = !liga.perf && [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && es.some(x => x.perf));
-      if (liga.perf) {
+      const filhoPerf = [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && filhos.get(i).includes(viz) && es.some(x => x.perf));
+      if (liga.perf && liga.p != null && pai.get(liga.p)?.perf) {
+        // Painel do outro lado de um picote duplo (tira central) — fica fixo no lugar quando a tira destaca
+        ang = 0; quando = 4; tear = false;
+      } else if (liga.perf) {
         tear = true; ang = 0; quando = 4;
       } else if (ehParteParedePerf) {
         quando = 1; interno = false;
@@ -2617,7 +2632,10 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
     }
     const aj = ajustes[id] || {};
     quando = ETAPAS[aj.quando] ? aj.quando : quando; interno = aj.interno ?? interno;
-    return { id, nome: `Painel ${id.slice(1)}`, pts, parent: liga ? nome.get(liga.p) : null, hinge, ref, curve, tear, tearAngle: -105,
+    return { id, nome: `Painel ${id.slice(1)}`, pts, parent: liga ? nome.get(liga.p) : null, hinge, ref, curve, tear,
+      zipStrip: !!(liga?.perf && [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && filhos.get(i).includes(viz) && es.some(x => x.perf))),
+      zipAfter: !!(liga?.perf && pai.get(liga.p)?.perf),
+      tearAngle: -105,
       stage: liga ? ETAPAS[quando] : [0, 0], quando, interno, layer: interno ? 2 : 0, angle: Number.isFinite(aj.angle) ? aj.angle : ang };
   });
 
