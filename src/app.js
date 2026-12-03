@@ -21,7 +21,7 @@ const estado = {
 const img = { ext: null, int: null };
 let paineis = [], geo, tool = 'sel', face = 'ext', view = { x: 0, y: 0, s: 3 };
 let painelSel = null, furos = [];
-let selecionado = -1, inicio = null, inicioC = null, cursor = [0, 0], medida = null, hover = null, snapOn = true;
+let selecionado = -1, segsSel = [], inicio = null, inicioC = null, cursor = [0, 0], medida = null, hover = null, snapOn = true;
 const tex = { ext: document.createElement('canvas'), int: document.createElement('canvas') };
 const svg = $('#cad');
 const viewer = Viewer3D($('#gl'));
@@ -362,6 +362,12 @@ function desenhar() {
   if (on('#lyCrease')) o.push(geo.vincos.map(([p, q]) => linha(p, q, 'stroke="var(--crease)" stroke-width="1.4" stroke-dasharray="7 4"')).join(''));
   if ($('#lyPerf')?.checked && geo.picotes?.length) o.push(geo.picotes.map(([p, q]) => linha(p, q, 'stroke="var(--perf)" stroke-width="1.4" stroke-dasharray="3 3"')).join(''));
   if (on('#lyCut')) o.push(geo.cortes.map(([p, q]) => linha(p, q, 'stroke="var(--cut)" stroke-width="1.5" stroke-linecap="round"')).join(''));
+  if (segsSel.length && estado.importada?.segs?.length) {
+    o.push(segsSel.map(idx => {
+      const s = estado.importada.segs[idx];
+      return s ? linha(s.a, s.b, 'stroke="var(--accent)" stroke-width="4.5" stroke-linecap="round" opacity=".65"') : '';
+    }).join(''));
+  }
   if (on('#lyDim')) {
     const esq = face === 'int' ? b.x + b.w : b.x, dir = face === 'int' ? b.x : b.x + b.w;
     o.push(cota([esq, b.y + b.h], [dir, b.y + b.h], 28, fmt(b.w)));
@@ -428,14 +434,45 @@ const sagitta = d => {
   const m = pontoMeio(d), dx = d.b[0] - d.a[0], dy = d.b[1] - d.a[1], l = Math.hypot(dx, dy) || 1;
   return ((m[0] - d.a[0]) * -dy + (m[1] - d.a[1]) * dx) / l;
 };
+function selecionarCadeiaSegs(idxIni) {
+  const list = estado.importada?.segs || [];
+  const base = list[idxIni];
+  if (!base) return [];
+  const alvoTipo = base.t, vis = new Set([idxIni]), fila = [idxIni];
+  const perto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 0.35;
+  while (fila.length) {
+    const cur = list[fila.pop()];
+    for (let i = 0; i < list.length; i++) {
+      if (vis.has(i) || list[i].t !== alvoTipo) continue;
+      if (perto(cur.a, list[i].a) || perto(cur.a, list[i].b) || perto(cur.b, list[i].a) || perto(cur.b, list[i].b)) {
+        vis.add(i); fila.push(i);
+      }
+    }
+  }
+  return [...vis];
+}
 function montarSelBar() {
   const bar = $('#selBar'), ap3d = $('#apply3d');
   if (ap3d) ap3d.hidden = !estado.desenhos.some(d => d.camada === 'cut' || d.camada === 'crease' || d.camada === 'perf');
   const d = estado.desenhos[selecionado];
+  const props = $('#selProps'), tog = $('#selCurveToggle'), dup = $('#selDup');
+  if (!d && segsSel.length && estado.importada?.segs?.length) {
+    const s0 = estado.importada.segs[segsSel[0]];
+    if (!s0) { segsSel = []; if (bar) bar.hidden = true; return; }
+    bar.hidden = false;
+    $$('[data-sel-camada]').forEach(b => {
+      b.hidden = b.dataset.selCamada === 'note';
+      b.setAttribute('aria-pressed', b.dataset.selCamada === s0.t);
+    });
+    if (tog) tog.hidden = true;
+    if (dup) dup.hidden = true;
+    props.innerHTML = `<span style="font-size:11.5px;font-weight:600;color:var(--mute);padding:0 4px">${segsSel.length} linha(s) da faca</span><button type="button" id="selChain">Selecionar ligados</button>`;
+    return;
+  }
   if (!d) { if (bar) bar.hidden = true; return; }
   bar.hidden = false;
-  $$('[data-sel-camada]').forEach(b => b.setAttribute('aria-pressed', b.dataset.selCamada === d.camada));
-  const props = $('#selProps'), tog = $('#selCurveToggle');
+  $$('[data-sel-camada]').forEach(b => { b.hidden = false; b.setAttribute('aria-pressed', b.dataset.selCamada === d.camada); });
+  if (dup) dup.hidden = false;
   tog.hidden = !(d.tipo === 'line' || d.tipo === 'curve');
   tog.textContent = d.tipo === 'curve' ? 'Retificar' : 'Curvar linha';
   if (d.tipo === 'line' || d.tipo === 'curve') {
@@ -531,9 +568,18 @@ const soltar = e => {
     arrasto = null; return;
   }
   if (arrasto && !arrasto.moveu && tool === 'sel') {
-    const p = paraMm(...arrasto.de); let m = 10 / view.s; selecionado = -1;
+    const p = paraMm(...arrasto.de); let m = 10 / view.s; selecionado = -1; segsSel = [];
     estado.desenhos.forEach((d, i) => { const k = distancia(d, p); if (k < m) { m = k; selecionado = i; } });
-    if (estado.modelo === 'importada') { painelSel = selecionado < 0 ? arrasto.id : null; viewer?.setHighlight(painelSel); montarPainel(); }
+    if (selecionado < 0 && estado.importada?.segs?.length) {
+      let mdSeg = 6 / view.s, hitSeg = -1;
+      estado.importada.segs.forEach((s, idx) => {
+        const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], t = Math.max(0, Math.min(1, ((p[0] - s.a[0]) * dx + (p[1] - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
+        const k = Math.hypot(p[0] - s.a[0] - t * dx, p[1] - s.a[1] - t * dy);
+        if (k < mdSeg) { mdSeg = k; hitSeg = idx; }
+      });
+      if (hitSeg >= 0) segsSel = e.shiftKey ? selecionarCadeiaSegs(hitSeg) : [hitSeg];
+    }
+    if (estado.modelo === 'importada') { painelSel = (selecionado < 0 && !segsSel.length) ? arrasto.id : null; viewer?.setHighlight(painelSel); montarPainel(); }
     montarSelBar(); desenhar();
   }
   arrasto = null;
@@ -555,7 +601,14 @@ function escolher(t) {
   svg.classList.toggle('drawing', t !== 'sel'); desenhar();
 }
 function apagar() {
-  if (selecionado < 0) return avisar('Selecione um elemento desenhado para apagar. A estrutura paramétrica se altera pelas medidas.');
+  if (segsSel.length && estado.importada?.segs?.length) {
+    const rm = new Set(segsSel);
+    if (estado.importada.baseSegs?.length === estado.importada.segs.length) estado.importada.baseSegs = estado.importada.baseSegs.filter((_, i) => !rm.has(i));
+    estado.importada.segs = estado.importada.segs.filter((_, i) => !rm.has(i));
+    segsSel = []; montarSelBar(); reconstruir(false); atualizarArte(); avisar('Linha(s) da faca apagada(s).');
+    return;
+  }
+  if (selecionado < 0) return avisar('Selecione um elemento desenhado ou uma linha da faca para apagar.');
   estado.desenhos.splice(selecionado, 1); selecionado = -1; montarSelBar(); atualizarArte(); avisar('Elemento apagado.');
 }
 function desfazer() {
@@ -566,10 +619,27 @@ $$('[data-tool]').forEach(b => b.onclick = () => escolher(b.dataset.tool));
 $('#undo').onclick = desfazer; $('#del').onclick = apagar; $('#fit').onclick = enquadrarVista;
 $('#snapBtn').onclick = e => { snapOn = !snapOn; e.currentTarget.setAttribute('aria-pressed', snapOn); avisar(snapOn ? 'Imã ativado (vértices e grade).' : 'Imã desativado (desenho livre).'); };
 $$('[data-sel-camada]').forEach(b => b.onclick = () => {
+  if (segsSel.length && estado.importada?.segs?.length) {
+    const nt = b.dataset.selCamada;
+    if (nt === 'note') return;
+    for (const idx of segsSel) {
+      if (estado.importada.segs[idx]) estado.importada.segs[idx].t = nt;
+      if (estado.importada.baseSegs?.[idx]) estado.importada.baseSegs[idx].t = nt;
+    }
+    montarSelBar(); reconstruir(false); atualizarArte(); avisar(`${segsSel.length} linha(s) da faca alterada(s) para ${b.textContent.trim()}.`);
+    return;
+  }
   const d = estado.desenhos[selecionado]; if (!d) return;
   d.camada = b.dataset.selCamada;
   $('#drawLayer').value = d.camada;
   montarSelBar(); atualizarArte(); avisar(`Linha alterada para ${b.textContent.trim()}.`);
+});
+$('#selProps').addEventListener('click', e => {
+  if (e.target.id === 'selChain' && segsSel.length) {
+    segsSel = selecionarCadeiaSegs(segsSel[0]);
+    montarSelBar(); desenhar();
+    avisar(`${segsSel.length} linha(s) conectadas selecionadas.`);
+  }
 });
 $('#selProps').addEventListener('change', e => {
   const d = estado.desenhos[selecionado], k = e.target.dataset.sp, v = parseFloat(e.target.value);
@@ -629,7 +699,7 @@ $('#apply3d').onclick = () => {
   avisar(`Linhas aplicadas ao 3D (${r.paineis.length} painéis reconhecidos).`);
 };
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { inicio = null; inicioC = null; medida = null; selecionado = -1; montarSelBar(); desenhar(); return; }
+  if (e.key === 'Escape') { inicio = null; inicioC = null; medida = null; selecionado = -1; segsSel = []; montarSelBar(); desenhar(); return; }
   if (e.target.matches('input, select, textarea')) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); desfazer(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
