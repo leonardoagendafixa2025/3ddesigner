@@ -2374,6 +2374,60 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
     if (melhor) s[ponta] = [...melhor];
   }
 
+  /* 2b. Conecta pontas soltas de picote (perf) descontínuo entre componentes diferentes ou à borda mais próxima */
+  const perfSegs = segs.filter(s => s.t === 'perf');
+  if (perfSegs.length) {
+    const compOf = new Map(), adj = new Map();
+    let cid = 0;
+    const keyPt = p => Math.round(p[0] * 4) + ',' + Math.round(p[1] * 4);
+    for (const s of perfSegs) {
+      const ka = keyPt(s.a), kb = keyPt(s.b);
+      if (!adj.has(ka)) adj.set(ka, []);
+      if (!adj.has(kb)) adj.set(kb, []);
+      adj.get(ka).push(kb); adj.get(kb).push(ka);
+    }
+    for (const k of adj.keys()) {
+      if (compOf.has(k)) continue;
+      const st = [k]; compOf.set(k, cid);
+      while (st.length) for (const nx of adj.get(st.pop())) if (!compOf.has(nx)) { compOf.set(nx, cid); st.push(nx); }
+      cid++;
+    }
+    const pontasPerf = [];
+    for (const s of perfSegs) for (const k of ['a', 'b']) {
+      const p = s[k];
+      if (!segs.some(o => o !== s && dist(p, o) <= TOL)) pontasPerf.push({ s, k, p, c: compOf.get(keyPt(p)) });
+    }
+    const usadas = new Set();
+    for (let i = 0; i < pontasPerf.length; i++) {
+      if (usadas.has(i)) continue;
+      let bestJ = -1, bestD = 12;
+      for (let j = i + 1; j < pontasPerf.length; j++) {
+        if (usadas.has(j) || pontasPerf[i].c === pontasPerf[j].c) continue;
+        const d = norma(sub(pontasPerf[i].p, pontasPerf[j].p));
+        if (d < bestD) { bestD = d; bestJ = j; }
+      }
+      if (bestJ >= 0) {
+        usadas.add(i); usadas.add(bestJ);
+        segs.push({ a: [...pontasPerf[i].p], b: [...pontasPerf[bestJ].p], t: 'perf' });
+      }
+    }
+    for (let i = 0; i < pontasPerf.length; i++) {
+      if (usadas.has(i)) continue;
+      let melhor = null, md = 8;
+      for (const o of segs) {
+        if (o.t === 'perf') continue;
+        const d = dist(pontasPerf[i].p, o);
+        if (d < md) {
+          md = d;
+          const v = sub(o.b, o.a), l2 = v[0]*v[0] + v[1]*v[1] || 1;
+          const t = Math.max(0, Math.min(1, ((pontasPerf[i].p[0] - o.a[0])*v[0] + (pontasPerf[i].p[1] - o.a[1])*v[1]) / l2));
+          melhor = [o.a[0] + v[0]*t, o.a[1] + v[1]*t];
+        }
+      }
+      if (melhor) segs.push({ a: [...pontasPerf[i].p], b: melhor, t: 'perf' });
+    }
+  }
+
   /* 3. Nós e divisão em cruzamentos */
   const nos = [], grade = new Map();
   const no = p => {
