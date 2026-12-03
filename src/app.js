@@ -1211,8 +1211,10 @@ $('#montagemBox')?.addEventListener('input', e => {
 
 /* ---------- Ponte Plugin Adobe Illustrator (postMessage) ---------- */
 if (location.search.includes('cep=1') || window.self !== window.top) {
+  document.body.classList.add('cep-mode');
   const btnAi = document.getElementById('btnPluginAi');
   if (btnAi) btnAi.style.display = 'none';
+  document.querySelector('[data-view="3d"]')?.click();
 }
 window.addEventListener('message', e => {
   const d = e.data;
