@@ -22,9 +22,6 @@
   <div class="bar">
     <strong>PRIMACOR CAD 3D</strong>
     <span class="status" id="st">Conectado a primacor3d.vercel.app</span>
-    <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;cursor:pointer;" title="Sincronizar automaticamente alterações da faca no Illustrator para o 3D">
-      <input type="checkbox" id="chkAutoSync" style="cursor:pointer;"> Auto-Sync
-    </label>
     <button class="prim" id="btnEnviar">Enviar Documento → 3D</button>
     <button class="sec" id="btnDesenhar">3D → Desenhar no Illustrator</button>
   </div>
@@ -69,36 +66,15 @@
       });
     });
 
-    let lastSyncHash = '';
-    let lastArteHash = '';
-    function syncArte(force) {
+    function syncArte() {
       if (!cs || !window.cep || !window.cep.fs) return;
       cs.evalScript('exportarArteDocumento()', path => {
         if (!path) return;
         const res = window.cep.fs.readFile(path, window.cep.encoding.Base64);
         if (!res || res.err !== 0 || !res.data) return;
-        if (!force && res.data === lastArteHash) return;
-        lastArteHash = res.data;
         frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', dataUrl: 'data:image/png;base64,' + res.data }, '*');
       });
     }
-
-    setInterval(() => {
-      if (!cs || !document.getElementById('chkAutoSync').checked) return;
-      cs.evalScript('exportarFacaDocumento()', res => {
-        if (res && res !== lastSyncHash) {
-          try {
-            const d = JSON.parse(res);
-            if (!d.erro && d.segs && d.segs.length) {
-              lastSyncHash = res;
-              frame.contentWindow.postMessage({ tipo: 'primacor-importar-faca', nome: d.nome, segs: d.segs }, '*');
-              st.textContent = 'Auto-Sync: ' + d.segs.length + ' segmentos';
-            }
-          } catch (err) {}
-        }
-      });
-      syncArte(false);
-    }, 3000);
   </script>
 </body>
 </html>
