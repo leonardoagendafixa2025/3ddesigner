@@ -46,6 +46,7 @@
           if (d.erro) { st.textContent = d.erro; return; }
           frame.contentWindow.postMessage({ tipo: 'primacor-importar-faca', nome: d.nome, segs: d.segs }, '*');
           st.textContent = 'Enviado: ' + d.segs.length + ' segmentos!';
+          syncArte(true);
         } catch (err) {
           st.textContent = 'Erro ao ler documento: ' + res;
         }
@@ -69,18 +70,34 @@
     });
 
     let lastSyncHash = '';
+    let lastArteHash = '';
+    function syncArte(force) {
+      if (!cs || !window.cep || !window.cep.fs) return;
+      cs.evalScript('exportarArteDocumento()', path => {
+        if (!path) return;
+        const res = window.cep.fs.readFile(path, window.cep.encoding.Base64);
+        if (!res || res.err !== 0 || !res.data) return;
+        if (!force && res.data === lastArteHash) return;
+        lastArteHash = res.data;
+        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', dataUrl: 'data:image/png;base64,' + res.data }, '*');
+      });
+    }
+
     setInterval(() => {
       if (!cs || !document.getElementById('chkAutoSync').checked) return;
       cs.evalScript('exportarFacaDocumento()', res => {
-        if (!res || res === lastSyncHash) return;
-        try {
-          const d = JSON.parse(res);
-          if (d.erro || !d.segs || !d.segs.length) return;
-          lastSyncHash = res;
-          frame.contentWindow.postMessage({ tipo: 'primacor-importar-faca', nome: d.nome, segs: d.segs }, '*');
-          st.textContent = 'Auto-Sync: ' + d.segs.length + ' segmentos';
-        } catch (err) {}
+        if (res && res !== lastSyncHash) {
+          try {
+            const d = JSON.parse(res);
+            if (!d.erro && d.segs && d.segs.length) {
+              lastSyncHash = res;
+              frame.contentWindow.postMessage({ tipo: 'primacor-importar-faca', nome: d.nome, segs: d.segs }, '*');
+              st.textContent = 'Auto-Sync: ' + d.segs.length + ' segmentos';
+            }
+          } catch (err) {}
+        }
       });
+      syncArte(false);
     }, 1500);
   </script>
 </body>

@@ -120,3 +120,26 @@ function desenharFacaDocumento(jsonStr) {
   try { app.executeMenuCommand('fitall'); } catch (e) {}
   return 'Faca desenhada com sucesso no Illustrator!';
 }
+
+function exportarArteDocumento() {
+  if (!app.documents.length) return '';
+  var doc = app.activeDocument;
+  var hiddenLayers = [];
+  for (var i = 0; i < doc.layers.length; i++) {
+    var l = doc.layers[i];
+    var nm = l.name.toLowerCase();
+    if (l.visible && (nm.indexOf('corte') >= 0 || nm.indexOf('vinco') >= 0 || nm.indexOf('picot') >= 0 || nm.indexOf('faca') >= 0 || nm.indexOf('dieline') >= 0)) {
+      l.visible = false;
+      hiddenLayers.push(l);
+    }
+  }
+  var file = new File(Folder.temp + '/primacor_arte_sync.png');
+  var opts = new ExportOptionsPNG24();
+  opts.artBoardClipping = true;
+  opts.transparency = true;
+  opts.horizontalScale = 100;
+  opts.verticalScale = 100;
+  doc.exportFile(file, ExportType.PNG24, opts);
+  for (var j = 0; j < hiddenLayers.length; j++) hiddenLayers[j].visible = true;
+  return file.fsName;
+}
