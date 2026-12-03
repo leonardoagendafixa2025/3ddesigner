@@ -145,7 +145,10 @@ function exportarArteDocumento() {
   opts.transparency = true;
   opts.horizontalScale = 100;
   opts.verticalScale = 100;
-  doc.exportFile(file, ExportType.PNG24, opts);
-  for (var j = 0; j < hiddenLayers.length; j++) hiddenLayers[j].visible = true;
+  try {
+    doc.exportFile(file, ExportType.PNG24, opts);
+  } finally {
+    for (var j = 0; j < hiddenLayers.length; j++) hiddenLayers[j].visible = true;
+  }
   return file.fsName;
 }
