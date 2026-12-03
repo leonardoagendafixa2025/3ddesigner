@@ -82,7 +82,13 @@ function _rgb(r, g, b) {
 }
 
 function _getLayer(doc, name) {
-  for (var i = 0; i < doc.layers.length; i++) if (doc.layers[i].name === name) return doc.layers[i];
+  for (var i = 0; i < doc.layers.length; i++) {
+    if (doc.layers[i].name === name) {
+      doc.layers[i].locked = false;
+      doc.layers[i].visible = true;
+      return doc.layers[i];
+    }
+  }
   var l = doc.layers.add();
   l.name = name;
   return l;
