@@ -1209,6 +1209,38 @@ $('#montagemBox')?.addEventListener('input', e => {
   syncMontagem3D();
 });
 
+/* ---------- Ponte Plugin Adobe Illustrator (postMessage) ---------- */
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.tipo === 'primacor-importar-faca' && Array.isArray(d.segs) && d.segs.length) {
+    const segs = d.segs;
+    const baseP = estimarDimensoes([], { bbox: { x: 0, y: 0, w: 100, h: 100 } });
+    estado.importada = { nome: d.nome || 'Illustrator.ai', segs, baseSegs: segs, baseP: null, folga: 3.0, base: null, eixo: 'z', ajustes: {} };
+    estado.modelo = 'importada';
+    estado.desenhos = []; estado.exemplo = false;
+    $('#nome').value = (d.nome || 'Illustrator').replace(/\.[^.]+$/, '');
+    reconstruir(true);
+    if (paineis.length) {
+      const bp = estimarDimensoes(paineis, geo);
+      estado.importada.baseP = bp; estado.p = { ...bp, th: 0.5 };
+      montarCampos();
+    }
+    montarFaces(); setFold(100);
+    avisar(`Faca recebida do Illustrator (${segs.length} segmentos).`);
+  }
+  if (d.tipo === 'primacor-pedir-faca') {
+    e.source?.postMessage({
+      tipo: 'primacor-faca-atual',
+      nome: $('#nome').value || 'faca',
+      cortes: geo?.cortes || [],
+      vincos: geo?.vincos || [],
+      picotes: geo?.picotes || [],
+      bbox: geo?.bbox || { x: 0, y: 0, w: 100, h: 100 }
+    }, '*');
+  }
+});
+
 new ResizeObserver(() => { if (!svg.dataset.ok && svg.clientWidth) { svg.dataset.ok = 1; enquadrarVista(); } else desenhar(); }).observe(svg);
 montarMontagem(); montarCampos(); montarFaces(); reconstruir(false); setFold(100);
 requestAnimationFrame(enquadrarVista);

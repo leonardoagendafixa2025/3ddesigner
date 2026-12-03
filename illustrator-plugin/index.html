@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Primacor CAD 3D — Illustrator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font: 12px system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+  .bar strong { font-size: 13px; margin-right: auto; letter-spacing: .02em; }
+  .bar button { border: none; border-radius: 8px; padding: 7px 12px; font: 600 12px inherit; cursor: pointer; transition: .15s; color: #fff; background: #334155; }
+  .bar button:hover { background: #475569; }
+  .bar button.prim { background: #e11d48; }
+  .bar button.prim:hover { background: #be123c; }
+  .bar button.sec { background: #2563eb; }
+  .bar button.sec:hover { background: #1d4ed8; }
+  .status { font-size: 11px; color: #94a3b8; }
+  iframe { flex: 1; width: 100%; border: none; background: #fff; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <strong>PRIMACOR CAD 3D</strong>
+    <span class="status" id="st">Conectado a primacor3d.vercel.app</span>
+    <button class="prim" id="btnEnviar">Enviar Documento → 3D</button>
+    <button class="sec" id="btnDesenhar">3D → Desenhar no Illustrator</button>
+  </div>
+  <iframe id="app" src="https://primacor3d.vercel.app/"></iframe>
+
+  <script>
+    const frame = document.getElementById('app');
+    const st = document.getElementById('st');
+    const cs = (typeof window.__adobe_cep__ !== 'undefined') ? {
+      evalScript: (script, cb) => window.__adobe_cep__.evalScript(script, cb)
+    } : null;
+
+    document.getElementById('btnEnviar').onclick = () => {
+      if (!cs) { st.textContent = 'Abra este painel dentro do Adobe Illustrator.'; return; }
+      st.textContent = 'Lendo linhas do documento aberto...';
+      cs.evalScript('exportarFacaDocumento()', res => {
+        try {
+          const d = JSON.parse(res);
+          if (d.erro) { st.textContent = d.erro; return; }
+          frame.contentWindow.postMessage({ tipo: 'primacor-importar-faca', nome: d.nome, segs: d.segs }, '*');
+          st.textContent = 'Enviado: ' + d.segs.length + ' segmentos!';
+        } catch (err) {
+          st.textContent = 'Erro ao ler documento: ' + res;
+        }
+      });
+    };
+
+    document.getElementById('btnDesenhar').onclick = () => {
+      if (!cs) { st.textContent = 'Abra este painel dentro do Adobe Illustrator.'; return; }
+      st.textContent = 'Solicitando faca ao Primacor 3D...';
+      frame.contentWindow.postMessage({ tipo: 'primacor-pedir-faca' }, '*');
+    };
+
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.tipo !== 'primacor-faca-atual' || !cs) return;
+      st.textContent = 'Desenhando camadas no Illustrator...';
+      const payload = JSON.stringify(d).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      cs.evalScript("desenharFacaDocumento('" + payload + "')", res => {
+        st.textContent = res || 'Faca desenhada no Illustrator!';
+      });
+    });
+  </script>
+</body>
+</html>
