@@ -22,10 +22,13 @@
   <div class="bar">
     <strong>PRIMACOR CAD 3D</strong>
     <span class="status" id="st">Conectado a primacor3d.vercel.app</span>
+    <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;cursor:pointer;" title="Sincronizar automaticamente alterações da faca no Illustrator para o 3D">
+      <input type="checkbox" id="chkAutoSync" style="cursor:pointer;"> Auto-Sync
+    </label>
     <button class="prim" id="btnEnviar">Enviar Documento → 3D</button>
     <button class="sec" id="btnDesenhar">3D → Desenhar no Illustrator</button>
   </div>
-  <iframe id="app" src="https://primacor3d.vercel.app/"></iframe>
+  <iframe id="app" src="https://primacor3d.vercel.app/?cep=1"></iframe>
 
   <script>
     const frame = document.getElementById('app');
@@ -62,6 +65,23 @@
       const payload = JSON.stringify(d).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       cs.evalScript("desenharFacaDocumento('" + payload + "')", res => {
         st.textContent = res || 'Faca desenhada no Illustrator!';
+      });
+    });
+
+    let lastSyncHash = '';
+    setInterval(() => {
+      if (!cs || !document.getElementById('chkAutoSync').checked) return;
+      cs.evalScript('exportarFacaDocumento()', res => {
+        if (!res || res === lastSyncHash) return;
+        try {
+          const d = JSON.parse(res);
+          if (d.erro || !d.segs || !d.segs.length) return;
+          lastSyncHash = res;
+          frame.contentWindow.postMessage({ tipo: 'primacor-importar-faca', nome: d.nome, segs: d.segs }, '*');
+          st.textContent = 'Auto-Sync: ' + d.segs.length + ' segmentos';
+        } catch (err) {}
+      });
+    }, 1500);
       });
     });
   </script>

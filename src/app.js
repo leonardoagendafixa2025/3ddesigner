@@ -1210,6 +1210,10 @@ $('#montagemBox')?.addEventListener('input', e => {
 });
 
 /* ---------- Ponte Plugin Adobe Illustrator (postMessage) ---------- */
+if (location.search.includes('cep=1') || window.self !== window.top) {
+  const btnAi = document.getElementById('btnPluginAi');
+  if (btnAi) btnAi.style.display = 'none';
+}
 window.addEventListener('message', e => {
   const d = e.data;
   if (!d || typeof d !== 'object') return;

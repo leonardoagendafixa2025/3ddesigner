@@ -77,7 +77,12 @@ function _getLayer(doc, name) {
 function desenharFacaDocumento(jsonStr) {
   var d = eval('(' + jsonStr + ')');
   var doc = app.documents.length ? app.activeDocument : app.documents.add(DocumentColorSpace.CMYK);
-  var ox = 20 * MM_TO_PT, oy = (doc.height - 20 * MM_TO_PT);
+  var bbox = d.bbox || { x: 0, y: 0, w: 200, h: 200 };
+  var artW = (bbox.w + 40) * MM_TO_PT;
+  var artH = (bbox.h + 40) * MM_TO_PT;
+  doc.artboards[0].artboardRect = [0, artH, artW, 0];
+  var ox = (20 - (bbox.x || 0)) * MM_TO_PT;
+  var oy = artH - (20 - (bbox.y || 0)) * MM_TO_PT;
   var desenharGrupo = function(lista, layerName, cor, dash) {
     if (!lista || !lista.length) return;
     var lay = _getLayer(doc, layerName);
@@ -98,5 +103,6 @@ function desenharFacaDocumento(jsonStr) {
   desenharGrupo(d.cortes, 'CORTE', _rgb(225, 29, 72), null);
   desenharGrupo(d.vincos, 'VINCO', _rgb(37, 99, 235), [6, 4]);
   desenharGrupo(d.picotes, 'PICOTE', _rgb(217, 119, 6), [3, 3]);
+  try { app.executeMenuCommand('fitall'); } catch (e) {}
   return 'Faca desenhada com sucesso no Illustrator!';
 }
