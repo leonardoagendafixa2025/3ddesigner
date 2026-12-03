@@ -23,9 +23,23 @@ function exportarFacaDocumento() {
   var minX = 1e9, minY = 1e9;
   var raw = [];
 
+  var hasDielineLayer = false;
+  for (var li = 0; li < doc.layers.length; li++) {
+    var lnm = doc.layers[li].name.toLowerCase();
+    if (lnm.indexOf('corte') >= 0 || lnm.indexOf('vinco') >= 0 || lnm.indexOf('picot') >= 0 || lnm.indexOf('faca') >= 0 || lnm.indexOf('dieline') >= 0) {
+      hasDielineLayer = true;
+      break;
+    }
+  }
+
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (it.hidden || !it.layer.visible || it.guides) continue;
+    if (it.filled || !it.stroked) continue;
+    if (hasDielineLayer) {
+      var iln = (it.layer && it.layer.name ? it.layer.name : '').toLowerCase();
+      if (iln.indexOf('corte') < 0 && iln.indexOf('vinco') < 0 && iln.indexOf('picot') < 0 && iln.indexOf('faca') < 0 && iln.indexOf('dieline') < 0) continue;
+    }
     var pts = it.pathPoints;
     if (!pts || pts.length < 2) continue;
     var t = _classificar(it);
