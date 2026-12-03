@@ -260,7 +260,9 @@ function reconhecer(entrada, folga = 1.5, baseEscolhida = null, ajustes = {}) {
       const d = sub(b, a), l = norma(d), meio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [-d[1] / l * .05, d[0] / l * .05];
       const q = [meio[0] + n[0], meio[1] + n[1]];
       ref = dentro(q, validas[i].ciclo) ? q : [meio[0] - n[0], meio[1] - n[1]];
-      curve = extrairCurva(liga.es, h, centro(liga.p), centro(i));
+      const ehZipAfter = !!(liga.perf && pai.get(liga.p)?.perf);
+      const ehZipStrip = !!(liga.perf && [...lig[i].entries()].some(([viz, es]) => viz !== liga.p && filhos.get(i).includes(viz) && es.some(x => x.perf)));
+      curve = (liga.perf || ehZipAfter || ehZipStrip) ? null : extrairCurva(liga.es, h, centro(liga.p), centro(i));
       const folha = !filhos.get(i).length;
       const hdx = Math.abs(h[1][0] - h[0][0]), hdy = Math.abs(h[1][1] - h[0][1]);
       const diagonal = hdx > 1 && hdy > 1 && Math.abs(hdx - hdy) < Math.max(hdx, hdy) * 0.65;
