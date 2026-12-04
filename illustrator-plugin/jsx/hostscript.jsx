@@ -298,15 +298,24 @@ function exportarArteDocumento(lado) {
     errMsg = '' + eExp.message;
   } finally {
     ab.artboardRect = origRect;
+    for (var r1 = 0; r1 < layState.length; r1++) {
+      try {
+        if (layState[r1].visible) {
+          layState[r1].layer.visible = true;
+          layState[r1].layer.locked = false;
+        }
+      } catch (er1) {}
+    }
     for (var j = 0; j < hiddenItems.length; j++) {
       try { hiddenItems[j].hidden = false; } catch (eh) {}
     }
-    for (var r = 0; r < layState.length; r++) {
+    for (var r2 = 0; r2 < layState.length; r2++) {
       try {
-        layState[r].layer.visible = layState[r].visible;
-        layState[r].layer.locked = layState[r].locked;
-      } catch (er) {}
+        layState[r2].layer.visible = layState[r2].visible;
+        layState[r2].layer.locked = layState[r2].locked;
+      } catch (er2) {}
     }
+    try { app.redraw(); } catch (erd) {}
   }
 
   if (errMsg) return '{"erro":"Erro ao exportar PNG: ' + errMsg.replace(/"/g, '') + '"}';
