@@ -5,33 +5,41 @@
 <title>Primacor CAD 3D — Illustrator</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; font: 12px system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; overflow: hidden; }
-  .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap; }
-  .bar strong { font-size: 12px; margin-right: auto; letter-spacing: .02em; }
-  .bar button { border: none; border-radius: 7px; padding: 5px 10px; font: 600 11px inherit; cursor: pointer; transition: .15s; color: #fff; background: #334155; }
-  .bar button:hover { background: #475569; }
-  .bar button.prim { background: #e11d48; }
-  .bar button.prim:hover { background: #be123c; }
-  .bar button.sec { background: #2563eb; }
-  .bar button.sec:hover { background: #1d4ed8; }
-  .bar button.art { background: #059669; }
-  .bar button.art:hover { background: #047857; }
-  .bar select { border: none; border-radius: 8px; padding: 6px 8px; font: 600 12px inherit; color: #f8fafc; background: #334155; cursor: pointer; }
-  .status { font-size: 11px; color: #94a3b8; }
+  html, body { height: 100%; font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; overflow: hidden; }
+  .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: #141923; border-bottom: 1px solid #263042; }
+  .bar-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #f8fafc; text-transform: uppercase; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px rgba(16,185,129,.7); flex-shrink: 0; }
+  .status { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .bar-acts { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: stretch; }
+  .bar button { border: 1px solid rgba(255,255,255,.08); border-radius: 7px; padding: 6px 9px; font: 600 11px inherit; cursor: pointer; transition: .15s; color: #fff; background: #1e293b; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+  .bar button:hover { filter: brightness(1.12); transform: translateY(-0.5px); }
+  .bar button:active { transform: translateY(0); }
+  .bar button.prim { background: linear-gradient(135deg, #e11d48, #be123c); }
+  .bar button.sec { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+  .art-grp { display: flex; align-items: stretch; border-radius: 7px; overflow: hidden; border: 1px solid rgba(16,185,129,.35); background: #065f46; }
+  .art-grp select { border: none; border-right: 1px solid rgba(255,255,255,.15); padding: 0 7px; font: 600 11px inherit; color: #ecfdf5; background: #064e3b; cursor: pointer; outline: none; }
+  .art-grp button.art { border: none; border-radius: 0; background: linear-gradient(135deg, #10b981, #059669); padding: 6px 10px; }
   iframe { flex: 1; width: 100%; border: none; background: #fff; }
 </style>
 </head>
 <body>
   <div class="bar">
-    <strong>PRIMACOR CAD 3D</strong>
-    <span class="status" id="st">Conectado a primacor3d.vercel.app</span>
-    <button class="prim" id="btnEnviar">Enviar Documento → 3D</button>
-    <select id="selLado" title="Face da arte no 3D">
-      <option value="ext">Externa</option>
-      <option value="int">Interna</option>
-    </select>
-    <button class="art" id="btnArte">Sincronizar Arte</button>
-    <button class="sec" id="btnDesenhar">3D → Desenhar no Illustrator</button>
+    <div class="bar-top">
+      <div class="brand"><span class="dot"></span>PRIMACOR CAD 3D</div>
+      <span class="status" id="st">Conectado a primacor3d.vercel.app</span>
+    </div>
+    <div class="bar-acts">
+      <button class="prim" id="btnEnviar" title="Enviar faca e arte do documento ativo para o 3D">Documento → 3D</button>
+      <div class="art-grp">
+        <select id="selLado" title="Escolha qual face receberá a arte no 3D">
+          <option value="ext">Externa</option>
+          <option value="int">Interna</option>
+        </select>
+        <button class="art" id="btnArte" title="Sincronizar arte do Illustrator para a face selecionada">Sincronizar Arte</button>
+      </div>
+      <button class="sec" id="btnDesenhar" title="Desenhar a faca atual do 3D nas camadas do Illustrator">3D → Illustrator</button>
+    </div>
   </div>
   <iframe id="app" src="https://primacor3d.vercel.app/?cep=1"></iframe>
 
