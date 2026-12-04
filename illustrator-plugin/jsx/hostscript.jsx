@@ -155,13 +155,15 @@ function exportarArteDocumento() {
     foundD = true;
   }
 
-  var hiddenLayers = [];
-  for (var i = 0; i < doc.layers.length; i++) {
-    var l = doc.layers[i];
-    var nm = l.name.toLowerCase();
-    if (l.visible && (nm.indexOf('corte') >= 0 || nm.indexOf('vinco') >= 0 || nm.indexOf('picot') >= 0 || nm.indexOf('faca') >= 0 || nm.indexOf('dieline') >= 0)) {
-      l.visible = false;
-      hiddenLayers.push(l);
+  var hiddenItems = [];
+  for (var i = 0; i < items.length; i++) {
+    var hit = items[i];
+    if (!hit.hidden && hit.layer.visible && !hit.layer.locked && !hit.filled && hit.stroked) {
+      var hln = (hit.layer && hit.layer.name ? hit.layer.name : '').toLowerCase();
+      if (!hasDielineLayer || hln.indexOf('corte') >= 0 || hln.indexOf('vinco') >= 0 || hln.indexOf('picot') >= 0 || hln.indexOf('faca') >= 0 || hln.indexOf('dieline') >= 0) {
+        hit.hidden = true;
+        hiddenItems.push(hit);
+      }
     }
   }
   var ab = doc.artboards[doc.artboards.getActiveArtboardIndex()];
@@ -170,14 +172,14 @@ function exportarArteDocumento() {
   var opts = new ExportOptionsPNG24();
   opts.artBoardClipping = true;
   opts.transparency = true;
-  opts.horizontalScale = 100;
-  opts.verticalScale = 100;
+  opts.horizontalScale = 200;
+  opts.verticalScale = 200;
   try {
     if (foundD && dR > dL && dT > dB) ab.artboardRect = [dL, dT, dR, dB];
     doc.exportFile(file, ExportType.PNG24, opts);
   } finally {
     ab.artboardRect = origRect;
-    for (var j = 0; j < hiddenLayers.length; j++) hiddenLayers[j].visible = true;
+    for (var j = 0; j < hiddenItems.length; j++) hiddenItems[j].hidden = false;
   }
   return file.fsName;
 }
