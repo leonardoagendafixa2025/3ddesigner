@@ -1102,12 +1102,22 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
 
 
 /* Modo compacto dentro do Plugin Adobe Illustrator (CEP) */
-body.cep-mode header.top,
+body.cep-mode header.top .brand-wrap,
+body.cep-mode header.top .nome-box,
+body.cep-mode header.top .seg,
+body.cep-mode header.top #novo,
+body.cep-mode header.top #abrir,
+body.cep-mode header.top #salvar,
+body.cep-mode header.top #expSel,
+body.cep-mode header.top #exportar,
+body.cep-mode header.top #btnPluginAi,
+body.cep-mode header.top #themeBtn,
 body.cep-mode aside.params,
 body.cep-mode nav.tools,
 body.cep-mode section.pane2d,
 body.cep-mode section.paneImp { display: none !important; }
-body.cep-mode #app { grid-template-columns: 1fr !important; grid-template-rows: 1fr auto !important; height: 100vh !important; }
+body.cep-mode header.top { justify-content: flex-start !important; padding: 6px 10px !important; min-height: 0 !important; }
+body.cep-mode #app { grid-template-columns: 1fr !important; grid-template-rows: auto 1fr auto !important; height: 100vh !important; }
 body.cep-mode section.pane3d { width: 100% !important; height: 100% !important; }
 </style>
 </head><body>
