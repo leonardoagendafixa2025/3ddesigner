@@ -5537,7 +5537,21 @@ try {
 themeBtn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
 /* ---------- Montagem 3D (Multi-peças: Caixa / Berço / Luva) ---------- */
-let pecas = [], pecaAtiva = 0, verTodas3D = true, explodeVal = 0;
+let pecas = [], pecaAtiva = 0, verTodas3D = true, explodeVal = 0, nextPecaUid = 1, rootPecaUid = 'P1';
+const getPecaUid = () => pecas[pecaAtiva]?.uid || rootPecaUid;
+function cepAbrirPeca() {
+  if (!(location.search.includes('cep=1') || window.self !== window.top)) return;
+  if (!geo || (!geo.cortes?.length && !geo.vincos?.length && !geo.picotes?.length)) return;
+  window.parent.postMessage({
+    tipo: 'primacor-abrir-peca',
+    uid: getPecaUid(),
+    nome: $('#nome').value || pecas[pecaAtiva]?.nome || 'Peca',
+    cortes: geo.cortes || [],
+    vincos: geo.vincos || [],
+    picotes: geo.picotes || [],
+    bbox: geo.bbox || { x: 0, y: 0, w: 100, h: 100 }
+  }, '*');
+}
 function clonarCanvas(src) {
   const c = document.createElement('canvas');
   c.width = src.width || 1; c.height = src.height || 1;
@@ -5578,22 +5592,26 @@ function syncMontagem3D() {
   }
 }
 async function selecionarPeca(idx) {
-  if (idx === pecaAtiva || !pecas[idx]) return;
-  salvarPecaAtual();
-  pecaAtiva = idx;
-  const alvo = pecas[idx];
-  Object.assign(estado, structuredClone(alvo.estado));
-  $('#nome').value = alvo.nome;
-  img.ext = img.int = null;
-  for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
-  montarModelos(); montarCampos(); montarFaces(); reconstruir(true); montarMontagem();
+  if (!pecas[idx]) return;
+  if (idx !== pecaAtiva) {
+    salvarPecaAtual();
+    pecaAtiva = idx;
+    const alvo = pecas[idx];
+    Object.assign(estado, structuredClone(alvo.estado));
+    $('#nome').value = alvo.nome;
+    img.ext = img.int = null;
+    for (const f of ['ext', 'int']) if (estado.faces[f].src) await carregarImagem(f, estado.faces[f].src, estado.faces[f].mm).catch(() => {});
+    montarModelos(); montarCampos(); montarFaces(); reconstruir(true); montarMontagem();
+  }
+  cepAbrirPeca();
 }
 function adicionarPeca() {
   if (!pecas.length) {
-    pecas.push({ nome: $('#nome').value || 'Peça 1', estado: structuredClone(estado), pos: [0, 0, 0], rot: [0, 0, 0], visible: true });
+    pecas.push({ uid: rootPecaUid, nome: $('#nome').value || 'Peça 1', estado: structuredClone(estado), pos: [0, 0, 0], rot: [0, 0, 0], visible: true });
     salvarPecaAtual();
   } else salvarPecaAtual();
   const nova = {
+    uid: 'P' + (++nextPecaUid),
     nome: `Peça ${pecas.length + 1}`,
     estado: { ...structuredClone(estado), faces: { ext: faceNova('#f4f1ea'), int: faceNova('#b99467') }, desenhos: [], exemplo: false },
     pos: [0, 0, 0], rot: [0, 0, 0], visible: true
@@ -5710,6 +5728,7 @@ window.addEventListener('message', e => {
       pecas[pecaAtiva].nome = $('#nome').value || pecas[pecaAtiva].nome;
       salvarPecaAtual(); montarMontagem();
     }
+    e.source?.postMessage({ tipo: 'primacor-marcar-doc', uid: getPecaUid(), nome: $('#nome').value || 'Peca' }, '*');
     avisar(`Faca recebida do Illustrator (${segs.length} segmentos).`);
   }
   if (d.tipo === 'primacor-importar-arte' && d.dataUrl) {
@@ -5725,6 +5744,7 @@ window.addEventListener('message', e => {
   if (d.tipo === 'primacor-pedir-faca') {
     e.source?.postMessage({
       tipo: 'primacor-faca-atual',
+      uid: getPecaUid(),
       nome: $('#nome').value || 'faca',
       cortes: geo?.cortes || [],
       vincos: geo?.vincos || [],

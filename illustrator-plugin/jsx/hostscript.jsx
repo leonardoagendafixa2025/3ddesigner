@@ -170,18 +170,80 @@ function alternarLadoArte(lado) {
   return '{"ok":true,"lado":"' + (isInt ? 'int' : 'ext') + '"}';
 }
 
+function _getDocUid(doc) {
+  try {
+    var n = doc.artboards[0].name || '';
+    var m = n.match(/\[PRIMACOR:([^\]]+)\]/);
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+}
+
+function _setDocUid(doc, uid, nome) {
+  try {
+    if (!uid) return;
+    var clean = (nome || 'Peca').replace(/\[PRIMACOR:[^\]]+\]/g, '').replace(/^\s+|\s+$/g, '');
+    doc.artboards[0].name = (clean || 'Peca') + ' [PRIMACOR:' + uid + ']';
+  } catch (e) {}
+}
+
+function _findDocByUid(uid) {
+  if (!uid) return null;
+  for (var i = 0; i < app.documents.length; i++) {
+    if (_getDocUid(app.documents[i]) === uid) return app.documents[i];
+  }
+  return null;
+}
+
+function marcarDocPeca(uid, nome) {
+  if (!app.documents.length || !uid) return '';
+  _setDocUid(app.activeDocument, uid, nome);
+  return 'ok';
+}
+
+function _findLayer(doc, name) {
+  for (var i = 0; i < doc.layers.length; i++) if (doc.layers[i].name === name) return doc.layers[i];
+  return null;
+}
+
 function desenharFacaDocumento(jsonStr) {
   var d = eval('(' + jsonStr + ')');
-  var doc = app.documents.length ? app.activeDocument : app.documents.add(DocumentColorSpace.CMYK);
+  var uid = d.uid || '';
+  var doc = uid ? _findDocByUid(uid) : null;
+  if (doc) {
+    try { doc.activate(); } catch (eAct) {}
+    if (d.ativarSeAberta) {
+      try { app.redraw(); } catch (erd) {}
+      return 'Aba aberta: ' + (d.nome || uid);
+    }
+  } else {
+    var ativa = app.documents.length ? app.activeDocument : null;
+    var ativaUid = ativa ? _getDocUid(ativa) : '';
+    var podeReusarVazio = ativa && !ativaUid && ativa.pageItems.length === 0;
+    doc = podeReusarVazio ? ativa : app.documents.add(DocumentColorSpace.CMYK);
+  }
+
   var bbox = d.bbox || { x: 0, y: 0, w: 200, h: 200 };
   var artW = (bbox.w + 40) * MM_TO_PT;
   var artH = (bbox.h + 40) * MM_TO_PT;
   doc.artboards[0].artboardRect = [0, artH, artW, 0];
+  if (uid) _setDocUid(doc, uid, d.nome);
+
   var ox = (20 - (bbox.x || 0)) * MM_TO_PT;
   var oy = artH - (20 - (bbox.y || 0)) * MM_TO_PT;
   var desenharGrupo = function(lista, layerName, cor, dash) {
+    var exist = _findLayer(doc, layerName);
+    if (exist) {
+      exist.locked = false;
+      exist.visible = true;
+      for (var ri = exist.pathItems.length - 1; ri >= 0; ri--) {
+        try {
+          var rp = exist.pathItems[ri];
+          if (!rp.filled && rp.stroked) rp.remove();
+        } catch (eRm) {}
+      }
+    }
     if (!lista || !lista.length) return;
-    var lay = _getLayer(doc, layerName);
+    var lay = exist || _getLayer(doc, layerName);
     for (var i = 0; i < lista.length; i++) {
       var seg = lista[i];
       var p = lay.pathItems.add();
@@ -202,7 +264,7 @@ function desenharFacaDocumento(jsonStr) {
   desenharGrupo(d.picotes, 'PICOTE', _rgb(217, 119, 6), [3, 3]);
   alternarLadoArte('ext');
   try { app.executeMenuCommand('fitall'); } catch (e) {}
-  return 'Faca desenhada! Camada ARTWORK_EXTERNA ativa para sua arte.';
+  return 'Faca aberta isolada (' + (d.nome || 'Peça') + ')! Desenhe na camada ARTWORK_EXTERNA.';
 }
 
 function exportarArteDocumento(lado) {

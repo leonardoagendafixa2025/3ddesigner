@@ -103,6 +103,20 @@
         }
         return;
       }
+      if (d.tipo === 'primacor-marcar-doc' && cs && d.uid) {
+        const u = String(d.uid).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const nm = String(d.nome || 'Peca').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        cs.evalScript("marcarDocPeca('" + u + "', '" + nm + "')");
+        return;
+      }
+      if (d.tipo === 'primacor-abrir-peca' && cs) {
+        st.textContent = 'Abrindo ' + (d.nome || 'peça') + ' no Illustrator...';
+        const payload = JSON.stringify({ ...d, ativarSeAberta: true }).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        cs.evalScript("desenharFacaDocumento('" + payload + "')", res => {
+          st.textContent = res || 'Peça ativa no Illustrator!';
+        });
+        return;
+      }
       if (d.tipo !== 'primacor-faca-atual' || !cs) return;
       st.textContent = 'Desenhando camadas no Illustrator...';
       const payload = JSON.stringify(d).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
