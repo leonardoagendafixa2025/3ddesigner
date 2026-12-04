@@ -166,12 +166,14 @@ function montarPainel() {
     </div>`;
   })() : '';
   box.innerHTML = `<label class="full">Posição no 3D<select id="eixo">${op('z', 'Em pé', imp.eixo)}${op('y', 'Deitada', imp.eixo)}</select></label>
-    <h2>Painel</h2>` + (!p ? '<p class="hint">Com a ferramenta Selecionar, clique em um painel na dieline para ajustar como ele dobra.</p>'
-    : `<label class="full">Painel selecionado<select id="pSel">${paineis.map(q => op(q.id, q.nome + (q.parent ? '' : ' (base)'), p.id)).join('')}</select></label>${pDim}` + (p.parent ? `<div class="campos">
-      <label>Ângulo<input type="number" id="pAng" min="-180" max="180" value="${p.angle}"></label>
+    <h2>Painel</h2>` + (!paineis.length ? '<p class="hint">Carregue ou envie uma faca para ajustar os ângulos dos painéis.</p>'
+    : `<label class="full">Painel selecionado<select id="pSel">${!p ? '<option value="">-- Escolha um painel --</option>' : ''}${paineis.map(q => op(q.id, q.nome + (q.parent ? '' : ' (base)'), p?.id || '')).join('')}</select></label>${pDim}` + (!p ? '<p class="hint">Escolha um painel acima ou clique na dieline para ajustar o ângulo de dobra.</p>'
+    : (p.parent ? `<div class="campos">
+      <label>Ângulo (°)<input type="number" id="pAng" min="-180" max="180" value="${p.angle}"></label>
       <label>Quando dobra<select id="pQuando">${op(1, 'Primeiro', p.quando)}${op(2, 'Segundo', p.quando)}${op(3, 'Terceiro', p.quando)}${op(4, 'Por último', p.quando)}</select></label></div>
+      <div class="ang-chips"><button type="button" data-ang="-90">-90°</button><button type="button" data-ang="90">+90°</button><button type="button" data-ang="180">180°</button><button type="button" data-ang="flip">Inverter ±</button></div>
       <label class="inline"><input type="checkbox" id="pInt" ${p.interno ? 'checked' : ''}>Fica por dentro</label>
-      <button id="pBase" class="wide">Usar como base</button>` : '<p class="hint">A base fica parada e os outros painéis dobram a partir dela.</p>'));
+      <button id="pBase" class="wide">Usar como base</button>` : '<p class="hint">A base fica parada e os outros painéis dobram a partir dela.</p>')));
 }
 $('#painelBox').addEventListener('input', e => {
   if (e.target.id !== 'pAng' || !painelSel) return;
@@ -196,6 +198,17 @@ $('#painelBox').addEventListener('change', e => {
   reconstruir(false);
 });
 $('#painelBox').addEventListener('click', e => {
+  const angBtn = e.target.closest('[data-ang]');
+  if (angBtn && painelSel) {
+    const p = paineis.find(q => q.id === painelSel);
+    if (!p || !p.parent) return;
+    const v = angBtn.dataset.ang;
+    const novo = v === 'flip' ? -(p.angle || 0) : Number(v);
+    const a = estado.importada.ajustes[painelSel] ||= {};
+    a.angle = Math.max(-180, Math.min(180, novo));
+    reconstruir(false);
+    return;
+  }
   if (e.target.id !== 'pBase') return;
   estado.importada.base = painelSel; delete estado.importada.ajustes[painelSel]; reconstruir(false);
   avisar('Base trocada. A árvore de dobra foi recalculada.');

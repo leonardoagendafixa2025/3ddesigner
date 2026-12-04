@@ -1250,8 +1250,26 @@ $('#montagemBox')?.addEventListener('input', e => {
 
 /* ---------- Ponte Plugin Adobe Illustrator (postMessage) ---------- */
 $('#btnMtgCep')?.addEventListener('click', () => {
+  document.body.classList.remove('cep-open-ang');
+  $('#btnAngCep')?.setAttribute('aria-pressed', 'false');
   const abriu = document.body.classList.toggle('cep-open-mtg');
   $('#btnMtgCep')?.setAttribute('aria-pressed', String(abriu));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+});
+$('#btnAngCep')?.addEventListener('click', () => {
+  document.body.classList.remove('cep-open-mtg');
+  $('#btnMtgCep')?.setAttribute('aria-pressed', 'false');
+  const abriu = document.body.classList.toggle('cep-open-ang');
+  $('#btnAngCep')?.setAttribute('aria-pressed', String(abriu));
+  if (abriu) {
+    if (!painelSel && paineis.length) {
+      painelSel = (paineis.find(q => q.parent) || paineis[0]).id;
+    }
+    viewer?.setHighlight(painelSel);
+    montarPainel();
+  } else {
+    viewer?.setHighlight(null);
+  }
   setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
 });
 if (location.search.includes('cep=1') || window.self !== window.top) {

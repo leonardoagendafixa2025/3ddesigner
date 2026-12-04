@@ -1094,9 +1094,10 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
 
 
 /* Modo compacto dentro do Plugin Adobe Illustrator (CEP) */
-#btnMtgCep { display: none; }
-body.cep-mode #btnMtgCep { display: inline-flex; }
-body.cep-mode #btnMtgCep[aria-pressed="true"] { background: var(--pill-active-bg); color: var(--pill-active-fg); border-color: transparent; }
+#btnMtgCep, #btnAngCep { display: none; }
+body.cep-mode #btnMtgCep, body.cep-mode #btnAngCep { display: inline-flex; }
+body.cep-mode #btnMtgCep[aria-pressed="true"],
+body.cep-mode #btnAngCep[aria-pressed="true"] { background: var(--pill-active-bg); color: var(--pill-active-fg); border-color: transparent; }
 body.cep-mode header.top .brand-wrap,
 body.cep-mode header.top .nome-box,
 body.cep-mode header.top .seg,
@@ -1118,9 +1119,14 @@ body.cep-mode header.top .acts { width: 100%; display: flex; flex-wrap: wrap; al
 body.cep-mode header.top .acts button,
 body.cep-mode header.top .acts select { min-height: 28px; padding: 3px 8px; font-size: 11px; border-radius: 9px; }
 body.cep-mode header.top .acts #expSel { margin-left: auto; max-width: 125px; }
-body.cep-mode.cep-open-mtg aside.params { display: block !important; order: 0 !important; width: 100% !important; max-height: 220px; overflow-y: auto; padding: 8px 10px !important; }
+body.cep-mode.cep-open-mtg aside.params,
+body.cep-mode.cep-open-ang aside.params { display: block !important; order: 0 !important; width: 100% !important; max-height: 235px; overflow-y: auto; padding: 8px 10px !important; }
 body.cep-mode.cep-open-mtg aside.params > :not(:first-child):not(#montagemBox) { display: none !important; }
-body.cep-mode.cep-open-mtg aside.params h2 { margin-top: 0; margin-bottom: 6px; font-size: 11px; }
+body.cep-mode.cep-open-ang aside.params > :not(#painelBox) { display: none !important; }
+body.cep-mode.cep-open-mtg aside.params h2,
+body.cep-mode.cep-open-ang #painelBox h2 { margin-top: 0; margin-bottom: 6px; font-size: 11px; }
+.ang-chips { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 6px; }
+.ang-chips button { flex: 1; min-height: 26px; padding: 2px 6px; font-size: 11px; border-radius: 7px; }
 body.cep-mode #app { display: flex !important; flex-direction: column !important; height: 100vh !important; width: 100vw !important; padding: 6px !important; gap: 6px !important; }
 body.cep-mode header.top { flex: 0 0 auto !important; width: 100% !important; order: -1 !important; }
 body.cep-mode main.stage { flex: 1 1 0% !important; min-height: 0 !important; width: 100% !important; display: flex !important; flex-direction: column !important; order: 1 !important; }
