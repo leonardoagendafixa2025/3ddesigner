@@ -16,6 +16,7 @@
   .bar button.sec:hover { background: #1d4ed8; }
   .bar button.art { background: #059669; }
   .bar button.art:hover { background: #047857; }
+  .bar select { border: none; border-radius: 8px; padding: 6px 8px; font: 600 12px inherit; color: #f8fafc; background: #334155; cursor: pointer; }
   .status { font-size: 11px; color: #94a3b8; }
   iframe { flex: 1; width: 100%; border: none; background: #fff; }
 </style>
@@ -25,6 +26,10 @@
     <strong>PRIMACOR CAD 3D</strong>
     <span class="status" id="st">Conectado a primacor3d.vercel.app</span>
     <button class="prim" id="btnEnviar">Enviar Documento → 3D</button>
+    <select id="selLado" title="Face da arte no 3D">
+      <option value="ext">Externa</option>
+      <option value="int">Interna</option>
+    </select>
     <button class="art" id="btnArte">Sincronizar Arte</button>
     <button class="sec" id="btnDesenhar">3D → Desenhar no Illustrator</button>
   </div>
@@ -77,12 +82,13 @@
 
     function syncArte(showStatus) {
       if (!cs || !window.cep || !window.cep.fs) return;
+      const lado = document.getElementById('selLado').value || 'ext';
       cs.evalScript('exportarArteDocumento()', path => {
         if (!path) { if (showStatus) st.textContent = 'Nenhum documento aberto no Illustrator.'; return; }
         const res = window.cep.fs.readFile(path, window.cep.encoding.Base64);
         if (!res || res.err !== 0 || !res.data) { if (showStatus) st.textContent = 'Erro ao ler arte exportada.'; return; }
-        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', dataUrl: 'data:image/png;base64,' + res.data }, '*');
-        if (showStatus) st.textContent = 'Arte sincronizada no 3D!';
+        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', lado, dataUrl: 'data:image/png;base64,' + res.data }, '*');
+        if (showStatus) st.textContent = 'Arte ' + (lado === 'int' ? 'interna' : 'externa') + ' sincronizada no 3D!';
       });
     }
   </script>

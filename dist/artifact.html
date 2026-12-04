@@ -5669,10 +5669,12 @@ window.addEventListener('message', e => {
     avisar(`Faca recebida do Illustrator (${segs.length} segmentos).`);
   }
   if (d.tipo === 'primacor-importar-arte' && d.dataUrl) {
-    carregarImagem('ext', d.dataUrl).then(() => {
-      Object.assign(estado.faces.ext, { src: d.dataUrl, nome: 'Illustrator_Arte.png', escala: 100, x: 0, y: 0, rot: 0, mm: null });
-      estado.exemplo = false;
-      montarFaces(); atualizarArte(['ext']);
+    const lado = d.lado === 'int' ? 'int' : 'ext';
+    carregarImagem(lado, d.dataUrl).then(() => {
+      Object.assign(estado.faces[lado], { src: d.dataUrl, nome: `Illustrator_${lado}.png`, escala: 100, x: 0, y: 0, rot: 0, mm: null });
+      if (lado === 'ext') estado.exemplo = false;
+      montarFaces(); atualizarArte([lado]);
+      avisar(`Arte ${lado === 'int' ? 'interna' : 'externa'} sincronizada do Illustrator.`);
     }).catch(() => {});
   }
   if (d.tipo === 'primacor-pedir-faca') {
