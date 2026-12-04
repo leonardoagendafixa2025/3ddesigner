@@ -1101,14 +1101,15 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
 
 
 /* Modo compacto dentro do Plugin Adobe Illustrator (CEP) */
+#btnMtgCep { display: none; }
+body.cep-mode #btnMtgCep { display: inline-flex; }
+body.cep-mode #btnMtgCep[aria-pressed="true"] { background: var(--pill-active-bg); color: var(--pill-active-fg); border-color: transparent; }
 body.cep-mode header.top .brand-wrap,
 body.cep-mode header.top .nome-box,
 body.cep-mode header.top .seg,
 body.cep-mode header.top #novo,
 body.cep-mode header.top #abrir,
 body.cep-mode header.top #salvar,
-body.cep-mode header.top #expSel,
-body.cep-mode header.top #exportar,
 body.cep-mode header.top #btnPluginAi,
 body.cep-mode header.top #themeBtn,
 body.cep-mode aside.params,
@@ -1119,8 +1120,16 @@ body.cep-mode nav.tools,
 body.cep-mode section.pane2d,
 body.cep-mode section.paneImp,
 body.cep-mode footer.status { display: none !important; }
+body.cep-mode header.top { justify-content: flex-start !important; padding: 5px 8px !important; min-height: 0 !important; gap: 6px !important; }
+body.cep-mode header.top .acts { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-left: 0; }
+body.cep-mode header.top .acts button,
+body.cep-mode header.top .acts select { min-height: 28px; padding: 3px 8px; font-size: 11px; border-radius: 9px; }
+body.cep-mode header.top .acts #expSel { margin-left: auto; max-width: 125px; }
+body.cep-mode.cep-open-mtg aside.params { display: block !important; order: 0 !important; width: 100% !important; max-height: 220px; overflow-y: auto; padding: 8px 10px !important; }
+body.cep-mode.cep-open-mtg aside.params > :not(:first-child):not(#montagemBox) { display: none !important; }
+body.cep-mode.cep-open-mtg aside.params h2 { margin-top: 0; margin-bottom: 6px; font-size: 11px; }
 body.cep-mode #app { display: flex !important; flex-direction: column !important; height: 100vh !important; width: 100vw !important; padding: 6px !important; gap: 6px !important; }
-body.cep-mode header.top { flex: 0 0 auto !important; width: 100% !important; justify-content: flex-start !important; padding: 4px 8px !important; min-height: 0 !important; gap: 6px !important; order: 0 !important; }
+body.cep-mode header.top { flex: 0 0 auto !important; width: 100% !important; order: -1 !important; }
 body.cep-mode main.stage { flex: 1 1 0% !important; min-height: 0 !important; width: 100% !important; display: flex !important; flex-direction: column !important; order: 1 !important; }
 body.cep-mode section.pane3d { flex: 1 1 0% !important; min-height: 0 !important; width: 100% !important; height: 100% !important; display: block !important; }
 body.cep-mode canvas#gl { width: 100% !important; height: 100% !important; display: block !important; }
@@ -1162,6 +1171,9 @@ body.cep-mode canvas#gl { width: 100% !important; height: 100% !important; displ
       <button id="salvar">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
         <span>Salvar projeto</span>
+      </button>
+      <button id="btnMtgCep" type="button" aria-pressed="false" title="Montagem 3D: adicionar e posicionar várias peças (Caixa, Berço, Luva)">
+        <span>Montagem 3D</span>
       </button>
       <select id="expSel" aria-label="Formato de exportação">
         <option value="html">HTML 3D fechado</option>
@@ -4468,6 +4480,21 @@ let downloads;
 const capacidade = window.claude?.use ? window.claude.use('downloads').then(d => downloads = d) : null;
 async function baixar(nome, dados, tipo) {
   try {
+    if (window.self !== window.top && location.search.includes('cep=1')) {
+      if (dados instanceof Blob) {
+        const b64 = await new Promise((ok, err) => {
+          const r = new FileReader();
+          r.onload = () => ok(String(r.result || '').split(',')[1] || '');
+          r.onerror = err;
+          r.readAsDataURL(dados);
+        });
+        window.parent.postMessage({ tipo: 'primacor-baixar', nome, mime: tipo, base64: b64 }, '*');
+      } else {
+        window.parent.postMessage({ tipo: 'primacor-baixar', nome, mime: tipo, texto: String(dados) }, '*');
+      }
+      avisar(`Solicitando gravação de ${nome}...`);
+      return;
+    }
     if (capacidade) {
       await capacidade;
       if (!downloads) return avisar('Esta visualização não permite salvar arquivos. Abra o arquivo HTML do aplicativo no computador.');
@@ -4627,7 +4654,8 @@ $('#exportar').onclick = () => {
   const t = $('#expSel').value;
   if (t === 'html') {
     const padrao = (pecas.length > 1 ? pecas[0]?.nome : '') || $('#nome').value;
-    const nomeCli = pecas.length > 1 ? prompt('Nome do projeto no HTML 3D para o cliente:', padrao) : padrao;
+    const isCep = document.body.classList.contains('cep-mode');
+    const nomeCli = (pecas.length > 1 && !isCep) ? prompt('Nome do projeto no HTML 3D para o cliente:', padrao) : padrao;
     if (nomeCli === null) return;
     const arqNome = (nomeCli.trim() || slug()).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || slug();
     baixar(`${arqNome}-3d.html`, projetoHTML(nomeCli.trim() || padrao), 'text/html');
@@ -4650,7 +4678,7 @@ $('#salvar').onclick = () => {
   if (pecas.length > 1) salvarPecaAtual();
   const pecasSave = pecas.length > 1 ? pecas.map(p => ({ nome: p.nome, estado: p.estado, pos: p.pos, rot: p.rot, visible: p.visible })) : null;
   let arq = slug();
-  if (pecas.length > 1) {
+  if (pecas.length > 1 && !document.body.classList.contains('cep-mode')) {
     const n = prompt('Nome do arquivo da montagem (.json):', `montagem-${pecas[0]?.nome || arq}`);
     if (n === null) return;
     arq = (n.trim() || arq).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || arq;
@@ -5580,6 +5608,11 @@ function adicionarPeca() {
 }
 function montarMontagem() {
   const box = $('#montagemBox');
+  const btnCep = $('#btnMtgCep');
+  if (btnCep) {
+    const lbl = btnCep.querySelector('span');
+    if (lbl) lbl.textContent = pecas.length > 1 ? `Montagem (${pecas.length})` : 'Montagem 3D';
+  }
   if (!box) return;
   if (pecas.length <= 1) {
     box.innerHTML = `<button id="btnAddPeca" class="wide">NOVA PEÇA</button>`;
@@ -5645,6 +5678,11 @@ $('#montagemBox')?.addEventListener('input', e => {
 });
 
 /* ---------- Ponte Plugin Adobe Illustrator (postMessage) ---------- */
+$('#btnMtgCep')?.addEventListener('click', () => {
+  const abriu = document.body.classList.toggle('cep-open-mtg');
+  $('#btnMtgCep')?.setAttribute('aria-pressed', String(abriu));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+});
 if (location.search.includes('cep=1') || window.self !== window.top) {
   document.body.classList.add('cep-mode');
   const btnAi = document.getElementById('btnPluginAi');
@@ -5668,6 +5706,10 @@ window.addEventListener('message', e => {
       montarCampos();
     }
     montarFaces(); setFold(100);
+    if (pecas[pecaAtiva]) {
+      pecas[pecaAtiva].nome = $('#nome').value || pecas[pecaAtiva].nome;
+      salvarPecaAtual(); montarMontagem();
+    }
     avisar(`Faca recebida do Illustrator (${segs.length} segmentos).`);
   }
   if (d.tipo === 'primacor-importar-arte' && d.dataUrl) {
@@ -5676,6 +5718,7 @@ window.addEventListener('message', e => {
       Object.assign(estado.faces[lado], { src: d.dataUrl, nome: `Illustrator_${lado}.png`, escala: 100, x: 0, y: 0, rot: 0, mm: d.mm || null });
       if (lado === 'ext') estado.exemplo = false;
       montarFaces(); atualizarArte([lado]);
+      if (pecas[pecaAtiva]) salvarPecaAtual();
       avisar(`Arte ${lado === 'int' ? 'interna' : 'externa'} sincronizada do Illustrator.`);
     }).catch(err => avisar('Erro ao carregar arte do Illustrator: ' + (err?.message || err)));
   }

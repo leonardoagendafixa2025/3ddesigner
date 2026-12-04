@@ -813,6 +813,21 @@ let downloads;
 const capacidade = window.claude?.use ? window.claude.use('downloads').then(d => downloads = d) : null;
 async function baixar(nome, dados, tipo) {
   try {
+    if (window.self !== window.top && location.search.includes('cep=1')) {
+      if (dados instanceof Blob) {
+        const b64 = await new Promise((ok, err) => {
+          const r = new FileReader();
+          r.onload = () => ok(String(r.result || '').split(',')[1] || '');
+          r.onerror = err;
+          r.readAsDataURL(dados);
+        });
+        window.parent.postMessage({ tipo: 'primacor-baixar', nome, mime: tipo, base64: b64 }, '*');
+      } else {
+        window.parent.postMessage({ tipo: 'primacor-baixar', nome, mime: tipo, texto: String(dados) }, '*');
+      }
+      avisar(`Solicitando gravação de ${nome}...`);
+      return;
+    }
     if (capacidade) {
       await capacidade;
       if (!downloads) return avisar('Esta visualização não permite salvar arquivos. Abra o arquivo HTML do aplicativo no computador.');
@@ -972,7 +987,8 @@ $('#exportar').onclick = () => {
   const t = $('#expSel').value;
   if (t === 'html') {
     const padrao = (pecas.length > 1 ? pecas[0]?.nome : '') || $('#nome').value;
-    const nomeCli = pecas.length > 1 ? prompt('Nome do projeto no HTML 3D para o cliente:', padrao) : padrao;
+    const isCep = document.body.classList.contains('cep-mode');
+    const nomeCli = (pecas.length > 1 && !isCep) ? prompt('Nome do projeto no HTML 3D para o cliente:', padrao) : padrao;
     if (nomeCli === null) return;
     const arqNome = (nomeCli.trim() || slug()).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || slug();
     baixar(`${arqNome}-3d.html`, projetoHTML(nomeCli.trim() || padrao), 'text/html');
@@ -995,7 +1011,7 @@ $('#salvar').onclick = () => {
   if (pecas.length > 1) salvarPecaAtual();
   const pecasSave = pecas.length > 1 ? pecas.map(p => ({ nome: p.nome, estado: p.estado, pos: p.pos, rot: p.rot, visible: p.visible })) : null;
   let arq = slug();
-  if (pecas.length > 1) {
+  if (pecas.length > 1 && !document.body.classList.contains('cep-mode')) {
     const n = prompt('Nome do arquivo da montagem (.json):', `montagem-${pecas[0]?.nome || arq}`);
     if (n === null) return;
     arq = (n.trim() || arq).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || arq;
@@ -1145,6 +1161,11 @@ function adicionarPeca() {
 }
 function montarMontagem() {
   const box = $('#montagemBox');
+  const btnCep = $('#btnMtgCep');
+  if (btnCep) {
+    const lbl = btnCep.querySelector('span');
+    if (lbl) lbl.textContent = pecas.length > 1 ? `Montagem (${pecas.length})` : 'Montagem 3D';
+  }
   if (!box) return;
   if (pecas.length <= 1) {
     box.innerHTML = `<button id="btnAddPeca" class="wide">NOVA PEÇA</button>`;
@@ -1210,6 +1231,11 @@ $('#montagemBox')?.addEventListener('input', e => {
 });
 
 /* ---------- Ponte Plugin Adobe Illustrator (postMessage) ---------- */
+$('#btnMtgCep')?.addEventListener('click', () => {
+  const abriu = document.body.classList.toggle('cep-open-mtg');
+  $('#btnMtgCep')?.setAttribute('aria-pressed', String(abriu));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+});
 if (location.search.includes('cep=1') || window.self !== window.top) {
   document.body.classList.add('cep-mode');
   const btnAi = document.getElementById('btnPluginAi');
@@ -1233,6 +1259,10 @@ window.addEventListener('message', e => {
       montarCampos();
     }
     montarFaces(); setFold(100);
+    if (pecas[pecaAtiva]) {
+      pecas[pecaAtiva].nome = $('#nome').value || pecas[pecaAtiva].nome;
+      salvarPecaAtual(); montarMontagem();
+    }
     avisar(`Faca recebida do Illustrator (${segs.length} segmentos).`);
   }
   if (d.tipo === 'primacor-importar-arte' && d.dataUrl) {
@@ -1241,6 +1271,7 @@ window.addEventListener('message', e => {
       Object.assign(estado.faces[lado], { src: d.dataUrl, nome: `Illustrator_${lado}.png`, escala: 100, x: 0, y: 0, rot: 0, mm: d.mm || null });
       if (lado === 'ext') estado.exemplo = false;
       montarFaces(); atualizarArte([lado]);
+      if (pecas[pecaAtiva]) salvarPecaAtual();
       avisar(`Arte ${lado === 'int' ? 'interna' : 'externa'} sincronizada do Illustrator.`);
     }).catch(err => avisar('Erro ao carregar arte do Illustrator: ' + (err?.message || err)));
   }

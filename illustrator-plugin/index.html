@@ -74,7 +74,36 @@
 
     window.addEventListener('message', e => {
       const d = e.data;
-      if (!d || d.tipo !== 'primacor-faca-atual' || !cs) return;
+      if (!d) return;
+      if (d.tipo === 'primacor-baixar') {
+        const nome = d.nome || 'projeto-3d.html';
+        const ext = (nome.split('.').pop() || 'html').toLowerCase();
+        if (window.cep && window.cep.fs) {
+          const dlg = window.cep.fs.showSaveDialogEx('Salvar ' + nome, '', [ext], nome);
+          if (dlg && dlg.err === 0 && dlg.data) {
+            let outPath = dlg.data;
+            if (!outPath.toLowerCase().endsWith('.' + ext)) outPath += '.' + ext;
+            let saved = false;
+            try {
+              if (typeof require === 'function') {
+                const fsNode = require('fs');
+                fsNode.writeFileSync(outPath, d.base64 ? Buffer.from(d.base64, 'base64') : (d.texto || ''), d.base64 ? undefined : 'utf8');
+                saved = true;
+              }
+            } catch (eFs) {}
+            if (!saved) {
+              const enc = d.base64 ? window.cep.encoding.Base64 : window.cep.encoding.UTF8;
+              const wr = window.cep.fs.writeFile(outPath, d.base64 || d.texto || '', enc);
+              saved = !!(wr && wr.err === 0);
+            }
+            st.textContent = saved ? 'Salvo: ' + nome : 'Erro ao gravar arquivo.';
+          } else {
+            st.textContent = 'Exportação cancelada.';
+          }
+        }
+        return;
+      }
+      if (d.tipo !== 'primacor-faca-atual' || !cs) return;
       st.textContent = 'Desenhando camadas no Illustrator...';
       const payload = JSON.stringify(d).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       cs.evalScript("desenharFacaDocumento('" + payload + "')", res => {
