@@ -1095,5 +1095,9 @@ dialog h3 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacin
 
 /* Modo compacto dentro do Plugin Adobe Illustrator (CEP) */
 body.cep-mode header.top,
-body.cep-mode aside.params { display: none !important; }
+body.cep-mode aside.params,
+body.cep-mode nav.tools,
+body.cep-mode section.pane2d,
+body.cep-mode section.paneImp { display: none !important; }
 body.cep-mode #app { grid-template-columns: 1fr !important; grid-template-rows: 1fr auto !important; height: 100vh !important; }
+body.cep-mode section.pane3d { width: 100% !important; height: 100% !important; }
