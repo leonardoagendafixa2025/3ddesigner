@@ -87,7 +87,8 @@
         if (!path) { if (showStatus) st.textContent = 'Nenhum documento aberto no Illustrator.'; return; }
         const res = window.cep.fs.readFile(path, window.cep.encoding.Base64);
         if (!res || res.err !== 0 || !res.data) { if (showStatus) st.textContent = 'Erro ao ler arte exportada.'; return; }
-        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', lado, dataUrl: 'data:image/png;base64,' + res.data }, '*');
+        const cleanB64 = res.data.replace(/[\r\n\s]+/g, '');
+        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', lado, dataUrl: 'data:image/png;base64,' + cleanB64 }, '*');
         if (showStatus) st.textContent = 'Arte ' + (lado === 'int' ? 'interna' : 'externa') + ' sincronizada no 3D!';
       });
     }

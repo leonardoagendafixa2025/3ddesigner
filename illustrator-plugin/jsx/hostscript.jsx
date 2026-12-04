@@ -130,6 +130,31 @@ function desenharFacaDocumento(jsonStr) {
 function exportarArteDocumento() {
   if (!app.documents.length) return '';
   var doc = app.activeDocument;
+  var hasDielineLayer = false;
+  for (var li = 0; li < doc.layers.length; li++) {
+    var lnm = doc.layers[li].name.toLowerCase();
+    if (lnm.indexOf('corte') >= 0 || lnm.indexOf('vinco') >= 0 || lnm.indexOf('picot') >= 0 || lnm.indexOf('faca') >= 0 || lnm.indexOf('dieline') >= 0) {
+      hasDielineLayer = true;
+      break;
+    }
+  }
+  var dL = 1e9, dT = -1e9, dR = -1e9, dB = 1e9, foundD = false;
+  var items = doc.pathItems;
+  for (var pi = 0; pi < items.length; pi++) {
+    var it = items[pi];
+    if (it.hidden || !it.layer.visible || it.guides || it.filled || !it.stroked) continue;
+    if (hasDielineLayer) {
+      var iln = (it.layer && it.layer.name ? it.layer.name : '').toLowerCase();
+      if (iln.indexOf('corte') < 0 && iln.indexOf('vinco') < 0 && iln.indexOf('picot') < 0 && iln.indexOf('faca') < 0 && iln.indexOf('dieline') < 0) continue;
+    }
+    var b = it.geometricBounds;
+    if (b[0] < dL) dL = b[0];
+    if (b[1] > dT) dT = b[1];
+    if (b[2] > dR) dR = b[2];
+    if (b[3] < dB) dB = b[3];
+    foundD = true;
+  }
+
   var hiddenLayers = [];
   for (var i = 0; i < doc.layers.length; i++) {
     var l = doc.layers[i];
@@ -139,6 +164,8 @@ function exportarArteDocumento() {
       hiddenLayers.push(l);
     }
   }
+  var ab = doc.artboards[doc.artboards.getActiveArtboardIndex()];
+  var origRect = ab.artboardRect;
   var file = new File(Folder.temp + '/primacor_arte_sync.png');
   var opts = new ExportOptionsPNG24();
   opts.artBoardClipping = true;
@@ -146,8 +173,10 @@ function exportarArteDocumento() {
   opts.horizontalScale = 100;
   opts.verticalScale = 100;
   try {
+    if (foundD && dR > dL && dT > dB) ab.artboardRect = [dL, dT, dR, dB];
     doc.exportFile(file, ExportType.PNG24, opts);
   } finally {
+    ab.artboardRect = origRect;
     for (var j = 0; j < hiddenLayers.length; j++) hiddenLayers[j].visible = true;
   }
   return file.fsName;
