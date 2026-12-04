@@ -1237,12 +1237,12 @@ window.addEventListener('message', e => {
   }
   if (d.tipo === 'primacor-importar-arte' && d.dataUrl) {
     const lado = d.lado === 'int' ? 'int' : 'ext';
-    carregarImagem(lado, d.dataUrl).then(() => {
-      Object.assign(estado.faces[lado], { src: d.dataUrl, nome: `Illustrator_${lado}.png`, escala: 100, x: 0, y: 0, rot: 0, mm: null });
+    carregarImagem(lado, d.dataUrl, d.mm || null).then(() => {
+      Object.assign(estado.faces[lado], { src: d.dataUrl, nome: `Illustrator_${lado}.png`, escala: 100, x: 0, y: 0, rot: 0, mm: d.mm || null });
       if (lado === 'ext') estado.exemplo = false;
       montarFaces(); atualizarArte([lado]);
       avisar(`Arte ${lado === 'int' ? 'interna' : 'externa'} sincronizada do Illustrator.`);
-    }).catch(() => {});
+    }).catch(err => avisar('Erro ao carregar arte do Illustrator: ' + (err?.message || err)));
   }
   if (d.tipo === 'primacor-pedir-faca') {
     e.source?.postMessage({
@@ -1258,5 +1258,5 @@ window.addEventListener('message', e => {
 
 new ResizeObserver(() => { if (!svg.dataset.ok && svg.clientWidth) { svg.dataset.ok = 1; enquadrarVista(); } else desenhar(); }).observe(svg);
 montarMontagem(); montarCampos(); montarFaces(); reconstruir(false); setFold(100);
-requestAnimationFrame(enquadrarVista);
+requestAnimationFrame(() => { enquadrarVista(); window.dispatchEvent(new Event('resize')); });
 })();

@@ -1112,8 +1112,8 @@ body.cep-mode nav.tools,
 body.cep-mode section.pane2d,
 body.cep-mode section.paneImp,
 body.cep-mode footer.status { display: none !important; }
-body.cep-mode header.top { justify-content: flex-start !important; padding: 4px 8px !important; min-height: 0 !important; gap: 6px !important; }
-body.cep-mode #app { grid-template-columns: 1fr !important; grid-template-rows: auto 1fr !important; height: 100vh !important; padding: 6px !important; gap: 6px !important; }
-body.cep-mode main.stage,
-body.cep-mode section.pane3d { grid-column: 1 / -1 !important; width: 100% !important; height: 100% !important; min-height: 0 !important; }
-body.cep-mode canvas#gl { width: 100% !important; height: 100% !important; }
+body.cep-mode #app { display: flex !important; flex-direction: column !important; height: 100vh !important; width: 100vw !important; padding: 6px !important; gap: 6px !important; }
+body.cep-mode header.top { flex: 0 0 auto !important; width: 100% !important; justify-content: flex-start !important; padding: 4px 8px !important; min-height: 0 !important; gap: 6px !important; order: 0 !important; }
+body.cep-mode main.stage { flex: 1 1 0% !important; min-height: 0 !important; width: 100% !important; display: flex !important; flex-direction: column !important; order: 1 !important; }
+body.cep-mode section.pane3d { flex: 1 1 0% !important; min-height: 0 !important; width: 100% !important; height: 100% !important; display: block !important; }
+body.cep-mode canvas#gl { width: 100% !important; height: 100% !important; display: block !important; }

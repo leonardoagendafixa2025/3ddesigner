@@ -82,6 +82,14 @@
       });
     });
 
+    document.getElementById('selLado').onchange = () => {
+      if (!cs) return;
+      const lado = document.getElementById('selLado').value || 'ext';
+      cs.evalScript("alternarLadoArte('" + lado + "')", () => {
+        st.textContent = 'Camada ativa: Arte ' + (lado === 'int' ? 'Interna' : 'Externa');
+      });
+    };
+
     document.getElementById('btnArte').onclick = () => {
       if (!cs) { st.textContent = 'Abra este painel dentro do Adobe Illustrator.'; return; }
       st.textContent = 'Exportando arte do Illustrator...';
@@ -91,13 +99,16 @@
     function syncArte(showStatus) {
       if (!cs || !window.cep || !window.cep.fs) return;
       const lado = document.getElementById('selLado').value || 'ext';
-      cs.evalScript('exportarArteDocumento()', path => {
-        if (!path) { if (showStatus) st.textContent = 'Nenhum documento aberto no Illustrator.'; return; }
-        const res = window.cep.fs.readFile(path, window.cep.encoding.Base64);
-        if (!res || res.err !== 0 || !res.data) { if (showStatus) st.textContent = 'Erro ao ler arte exportada.'; return; }
+      cs.evalScript("exportarArteDocumento('" + lado + "')", raw => {
+        if (!raw) { if (showStatus) st.textContent = 'Nenhum documento aberto no Illustrator.'; return; }
+        let info;
+        try { info = JSON.parse(raw); } catch (e) { if (showStatus) st.textContent = 'Erro JSX: ' + raw; return; }
+        if (info.erro) { if (showStatus) st.textContent = info.erro; return; }
+        const res = window.cep.fs.readFile(info.path, window.cep.encoding.Base64);
+        if (!res || res.err !== 0 || !res.data) { if (showStatus) st.textContent = 'Erro ao ler PNG (cep.fs).'; return; }
         const cleanB64 = res.data.replace(/[\r\n\s]+/g, '');
-        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', lado, dataUrl: 'data:image/png;base64,' + cleanB64 }, '*');
-        if (showStatus) st.textContent = 'Arte ' + (lado === 'int' ? 'interna' : 'externa') + ' sincronizada no 3D!';
+        frame.contentWindow.postMessage({ tipo: 'primacor-importar-arte', lado, mm: info.mm || null, dataUrl: 'data:image/png;base64,' + cleanB64 }, '*');
+        if (showStatus) st.textContent = 'Arte ' + (lado === 'int' ? 'interna' : 'externa') + ' enviada (' + Math.round(info.size / 1024) + ' KB)!';
       });
     }
   </script>
