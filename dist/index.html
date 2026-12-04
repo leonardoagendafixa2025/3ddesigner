@@ -3398,13 +3398,13 @@ const Imposicao = (() => {
       const maxColsAlt = Math.floor((uw - S1.w + 0.05) / sxMin) + 1;
       for (let cols = Math.min(maxColsAlt, 10); cols >= 2; cols--) {
         const sxSpread = (uw - S1.w - 0.1) / (cols - 1);
-        if (sxSpread > sxMin + 1 && sxSpread <= sxMin + S2.w * 0.85) {
+        if (sxSpread > sxMin + 1 && sxSpread <= sxMin + S2.w * 1.15) {
           if (!sxCands.some(v => Math.abs(v - sxSpread) < 2)) sxCands.push(sxSpread);
         }
       }
       if (S1.w + gap > sxMin + 1 && !sxCands.some(v => Math.abs(v - (S1.w + gap)) < 2)) sxCands.push(S1.w + gap);
 
-      for (const sx of sxCands.slice(0, 6)) {
+      for (const sx of sxCands.slice(0, 10)) {
         const row0 = [-1, 0, 1, 2].map(k => ({ s: S1, x: k * sx, y: 0 }));
         let bestH = { sy: Infinity, sh: 0 };
         for (let f = 0; f < 24; f++) {
@@ -3419,7 +3419,7 @@ const Imposicao = (() => {
         ];
         const row1 = [-1, 0, 1, 2].map(k => ({ s: S2, x: k * sx + bestH.sh, y: bestH.sy }));
         const row2 = [0, 1].map(k => ({ s: S1, x: k * sx, y: 0 }));
-        const stepPairY = minStepGroup(row1, row2, 'y', 0, gap, bestH.sy + S2.h + S1.h + gap);
+        const stepPairY = minStepGroup([...row0, ...row1], row2, 'y', 0, gap, bestH.sy + S2.h + S1.h + gap);
         if (Number.isFinite(bestH.sy) && stepPairY > 1) {
           pushLayout(`altrow_${a1}_${Math.round(sx)}`, `Cabeça-com-pé ${a1}°/${a2}° (linhas)`,
             `Linhas alternadas passo X=${sx.toFixed(1)}, Y=${bestH.sy.toFixed(1)} / ${(stepPairY - bestH.sy).toFixed(1)} mm`,
@@ -3433,13 +3433,13 @@ const Imposicao = (() => {
       const maxRowsAlt = Math.floor((uh - S1.h + 0.05) / syMin) + 1;
       for (let rows = Math.min(maxRowsAlt, 10); rows >= 2; rows--) {
         const sySpread = (uh - S1.h - 0.1) / (rows - 1);
-        if (sySpread > syMin + 1 && sySpread <= syMin + S2.h * 0.85) {
+        if (sySpread > syMin + 1 && sySpread <= syMin + S2.h * 1.15) {
           if (!syCands.some(v => Math.abs(v - sySpread) < 2)) syCands.push(sySpread);
         }
       }
       if (S1.h + gap > syMin + 1 && !syCands.some(v => Math.abs(v - (S1.h + gap)) < 2)) syCands.push(S1.h + gap);
 
-      for (const sy of syCands.slice(0, 6)) {
+      for (const sy of syCands.slice(0, 10)) {
         const col0 = [-1, 0, 1, 2].map(k => ({ s: S1, x: 0, y: k * sy }));
         let bestV = { sx: Infinity, sh: 0 };
         for (let f = 0; f < 24; f++) {
@@ -3451,7 +3451,7 @@ const Imposicao = (() => {
         const pairCol = [{ s: S1, x: 0, y: 0 }, { s: S2, x: bestV.sx, y: bestV.sh }];
         const col1 = [-1, 0, 1, 2].map(k => ({ s: S2, x: bestV.sx, y: k * sy + bestV.sh }));
         const col2 = [0, 1].map(k => ({ s: S1, x: 0, y: k * sy }));
-        const stepPairX = minStepGroup(col1, col2, 'x', 0, gap, bestV.sx + S2.w + S1.w + gap);
+        const stepPairX = minStepGroup([...col0, ...col1], col2, 'x', 0, gap, bestV.sx + S2.w + S1.w + gap);
         if (Number.isFinite(bestV.sx) && stepPairX > 1) {
           pushLayout(`altcol_${a1}_${Math.round(sy)}`, `Cabeça-com-pé ${a1}°/${a2}° (colunas)`,
             `Colunas alternadas passo Y=${sy.toFixed(1)}, X=${bestV.sx.toFixed(1)} / ${(stepPairX - bestV.sx).toFixed(1)} mm`,
