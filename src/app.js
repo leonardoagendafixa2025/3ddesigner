@@ -77,6 +77,7 @@ async function garantirPdfJs() {
   });
   await load('pdfworker', cdn + 'pdf.worker.min.js');
   await load('pdf', cdn + 'pdf.min.js');
+  if (window.pdfjsLib?.GlobalWorkerOptions && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdn + 'pdf.worker.min.js';
   return window.pdfjsLib;
 }
 async function carregarPdfArte(f, arq) {

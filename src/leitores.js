@@ -49,6 +49,7 @@ const Leitores = (() => {
     const cdn = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
     await carregar('pdfworker', cdn + 'pdf.worker.min.js'); await carregar('pdf', cdn + 'pdf.min.js');
     const lib = window.pdfjsLib;
+    if (lib?.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) lib.GlobalWorkerOptions.workerSrc = cdn + 'pdf.worker.min.js';
     const doc = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
     const r = coletor(); r.paginas = doc.numPages;
     const page = await doc.getPage(Math.max(1, Math.min(doc.numPages, pagina || 1)));
