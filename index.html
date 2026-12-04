@@ -3389,22 +3389,25 @@ const Imposicao = (() => {
       }
     }
 
-    /* 2. Linhas Alternadas (Cabeça-com-Pé 0°/180° e 90°/270°) */
-    const paresOpostos = [[0, 180], [90, 270]].filter(([a, b]) => allowed.includes(a) && allowed.includes(b));
+    /* 2. Linhas Alternadas (Cabeça-com-Pé 0°/180°, 180°/0°, 90°/270° e 270°/90°) */
+    const paresOpostos = [[0, 180], [180, 0], [90, 270], [270, 90]].filter(([a, b]) => allowed.includes(a) && allowed.includes(b));
     for (const [a1, a2] of paresOpostos) {
       const S1 = peca.orientacoes[a1], S2 = peca.orientacoes[a2];
       const sxMin = stepRowX(S1, gap);
       const sxCands = [sxMin];
       const maxColsAlt = Math.floor((uw - S1.w + 0.05) / sxMin) + 1;
       for (let cols = Math.min(maxColsAlt, 10); cols >= 2; cols--) {
-        const sxSpread = (uw - S1.w - 0.1) / (cols - 1);
-        if (sxSpread > sxMin + 1 && sxSpread <= sxMin + S2.w * 1.15) {
-          if (!sxCands.some(v => Math.abs(v - sxSpread) < 2)) sxCands.push(sxSpread);
+        for (const denom of [cols - 0.5, cols - 0.25, cols - 1]) {
+          if (denom <= 0.5) continue;
+          const sxSpread = (uw - S1.w - 0.1) / denom;
+          if (sxSpread > sxMin + 1 && sxSpread <= sxMin + S2.w * 1.15) {
+            if (!sxCands.some(v => Math.abs(v - sxSpread) < 2)) sxCands.push(sxSpread);
+          }
         }
       }
       if (S1.w + gap > sxMin + 1 && !sxCands.some(v => Math.abs(v - (S1.w + gap)) < 2)) sxCands.push(S1.w + gap);
 
-      for (const sx of sxCands.slice(0, 10)) {
+      for (const sx of sxCands.slice(0, 14)) {
         const row0 = [-1, 0, 1, 2].map(k => ({ s: S1, x: k * sx, y: 0 }));
         let bestH = { sy: Infinity, sh: 0 };
         for (let f = 0; f < 24; f++) {
@@ -3432,14 +3435,17 @@ const Imposicao = (() => {
       const syCands = [syMin];
       const maxRowsAlt = Math.floor((uh - S1.h + 0.05) / syMin) + 1;
       for (let rows = Math.min(maxRowsAlt, 10); rows >= 2; rows--) {
-        const sySpread = (uh - S1.h - 0.1) / (rows - 1);
-        if (sySpread > syMin + 1 && sySpread <= syMin + S2.h * 1.15) {
-          if (!syCands.some(v => Math.abs(v - sySpread) < 2)) syCands.push(sySpread);
+        for (const denom of [rows - 0.5, rows - 0.25, rows - 1]) {
+          if (denom <= 0.5) continue;
+          const sySpread = (uh - S1.h - 0.1) / denom;
+          if (sySpread > syMin + 1 && sySpread <= syMin + S2.h * 1.15) {
+            if (!syCands.some(v => Math.abs(v - sySpread) < 2)) syCands.push(sySpread);
+          }
         }
       }
       if (S1.h + gap > syMin + 1 && !syCands.some(v => Math.abs(v - (S1.h + gap)) < 2)) syCands.push(S1.h + gap);
 
-      for (const sy of syCands.slice(0, 10)) {
+      for (const sy of syCands.slice(0, 14)) {
         const col0 = [-1, 0, 1, 2].map(k => ({ s: S1, x: 0, y: k * sy }));
         let bestV = { sx: Infinity, sh: 0 };
         for (let f = 0; f < 24; f++) {
