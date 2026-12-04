@@ -1105,9 +1105,13 @@ body.cep-mode header.top #exportar,
 body.cep-mode header.top #btnPluginAi,
 body.cep-mode header.top #themeBtn,
 body.cep-mode aside.params,
+body.cep-mode aside.art,
+body.cep-mode aside.impParams,
+body.cep-mode aside.impRes,
 body.cep-mode nav.tools,
 body.cep-mode section.pane2d,
 body.cep-mode section.paneImp { display: none !important; }
 body.cep-mode header.top { justify-content: flex-start !important; padding: 6px 10px !important; min-height: 0 !important; }
 body.cep-mode #app { grid-template-columns: 1fr !important; grid-template-rows: auto 1fr auto !important; height: 100vh !important; }
-body.cep-mode section.pane3d { width: 100% !important; height: 100% !important; }
+body.cep-mode main.stage,
+body.cep-mode section.pane3d { grid-column: 1 / -1 !important; width: 100% !important; height: 100% !important; }
