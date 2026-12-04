@@ -33,13 +33,17 @@
           <Menu>Primacor CAD 3D</Menu>
           <Geometry>
             <Size>
-              <Height>760</Height>
-              <Width>1100</Width>
+              <Height>860</Height>
+              <Width>580</Width>
             </Size>
             <MinSize>
-              <Height>420</Height>
-              <Width>480</Width>
+              <Height>320</Height>
+              <Width>320</Width>
             </MinSize>
+            <MaxSize>
+              <Height>3000</Height>
+              <Width>3000</Width>
+            </MaxSize>
           </Geometry>
         </UI>
       </DispatchInfo>
