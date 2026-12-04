@@ -1257,6 +1257,11 @@ $('#btnMtgCep')?.addEventListener('click', () => {
   $('#btnMtgCep')?.setAttribute('aria-pressed', String(abriu));
   setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
 });
+$('#gl')?.addEventListener('pointerdown', () => {
+  if (painelSel || document.body.classList.contains('cep-open-ang')) {
+    viewer?.setHighlight(null);
+  }
+});
 $('#btnAngCep')?.addEventListener('click', () => {
   document.body.classList.remove('cep-open-mtg');
   $('#btnMtgCep')?.setAttribute('aria-pressed', 'false');

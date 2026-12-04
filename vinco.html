@@ -1537,6 +1537,7 @@ function Viewer3D(canvas) {
       float l = .70 + .26*max(dot(N, normalize(vec3(-.35,.65,.68))),0.) + .08*max(dot(N, normalize(vec3(.8,.1,-.5))),0.);
       vec3 col = c.rgb * l;
       if(hl > 1.5) { gl_FragColor = vec4(.12,.22,.34,1.); return; }
+      if(hl > .5) col = mix(col, vec3(.80,.0,.42), .38);
       gl_FragColor = vec4(col, 1.); }`;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
     if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
@@ -5771,6 +5772,11 @@ $('#btnMtgCep')?.addEventListener('click', () => {
   const abriu = document.body.classList.toggle('cep-open-mtg');
   $('#btnMtgCep')?.setAttribute('aria-pressed', String(abriu));
   setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+});
+$('#gl')?.addEventListener('pointerdown', () => {
+  if (painelSel || document.body.classList.contains('cep-open-ang')) {
+    viewer?.setHighlight(null);
+  }
 });
 $('#btnAngCep')?.addEventListener('click', () => {
   document.body.classList.remove('cep-open-mtg');
